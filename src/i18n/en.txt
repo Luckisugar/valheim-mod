@@ -1,0 +1,2 @@
+mod.name=valheim-mod
+mod.status=Client features loaded.

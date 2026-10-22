@@ -1,0 +1,14 @@
+build/
+out/
+managed/obj/
+*.user
+*.obj
+*.pdb
+*.ilk
+*.exe
+*.dll
+*.lib
+*.log
+last-error.txt
+managed/Untitled-1.txt
+.vs/
