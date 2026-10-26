@@ -146,10 +146,12 @@ public static partial class ValheimMenu
 	private static readonly string[] HotkeyLabels = new string[ValheimMod.HotkeyCount]
 	{
 		"Open menu", "Enable mod", "God mode", "No eitr drain", "No fall damage", "Undetectable", "Clear debuffs", "Infinite jumps", "No boss-power cooldown", "No carry limit",
-		"Keep inventory and skills", "Auto-pickup", "Unbreakable items", "HUD stays on", "Map reveal", "Fly", "Unused", "Free build", "Free crafting", "Ignore bench and forge",
+		"Keep inventory and skills", "Auto-pickup", "Unbreakable items", "HUD stays on", "Map reveal", "Fly", "Zero inventory weight", "Free build", "Free crafting", "Ignore bench and forge",
 		"Less restrictive building", "Ignore tool tier", "Ignore interact restrictions", "Fast boat", "Instakill", "ESP enemies", "ESP players", "ESP animals", "ESP drops", "Eat something",
 		"Fill stomach", "Empty stomach", "Refresh player", "Max temporary stats", "Repair and refuel inventory", "Clear notifications", "Unlock all recipes", "Forget all recipes", "Spawn typed item", "Save base here",
-		"Teleport to last base", "Fuel nearby fires", "Repair nearby", "Open item list", "Show carried items"
+		"Teleport to last base", "Fuel nearby fires", "Repair nearby", "Open item list", "Show carried items",
+		"God mode (Safe)", "No carry limit (Safe)", "Fly (Safe)", "Instakill (Safe)", "Cap damage (Safe)", "Map reveal (Safe)", "Stamina cap (Safe)", "Health cap (Safe)", "Move speed (Safe)", "Teleport (Safe)",
+		"Open bases"
 	};
 
 	private static Text[] keyLabels;
@@ -157,6 +159,8 @@ public static partial class ValheimMenu
 	private static Text tipLabel;
 
 	private static Text statusLabel;
+
+	private static Text baseServerLabel;
 
 	private static string statusText = "Hover a row to see what it does.";
 
@@ -312,10 +316,16 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.master = value;
 		}, 1);
-		ToggleRow(pageMain.transform, "God mode", ValheimMod.god, "Your character takes no damage.", delegate(bool value)
+		ToggleRow(pageMain.transform, "God mode", ValheimMod.god, "Sets the god flag and heals you. That flag is a kick. God mode (Safe) blocks hits without it.", delegate(bool value)
 		{
-			ValheimMod.god = value;
+			ValheimMod.SetGod(value);
+			SyncToggles();
 		}, 2);
+		ToggleRow(pageMain.transform, "God mode (Safe)", ValheimMod.godSafe, "Heals you and cancels hits without the god flag. The god flag is a kick.", delegate(bool value)
+		{
+			ValheimMod.SetGodSafe(value);
+			SyncToggles();
+		}, 45);
 		ToggleRow(pageMain.transform, "No eitr drain", ValheimMod.eitr, "Eitr skills do not spend eitr.", delegate(bool value)
 		{
 			ValheimMod.eitr = value;
@@ -340,10 +350,25 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.noSkillCd = value;
 		}, 8);
-		ToggleRow(pageMain.transform, "No carry limit", ValheimMod.carry, "Carry weight is treated as 100000000. Turning it off restores the previous limit.", delegate(bool value)
+		Header(pageMain.transform, "Carry");
+		ToggleRow(pageMain.transform, "No carry limit", ValheimMod.carry, "Sets your max carry to 100000000. Anything over 5000 is flagged. Turning it off restores the previous limit.", delegate(bool value)
 		{
-			ValheimMod.carry = value;
+			ValheimMod.SetCarry(value);
+			SyncToggles();
 		}, 9);
+		ToggleRow(pageMain.transform, "No carry limit (Safe)", ValheimMod.carrySafe, "Sets max carry to 5000, the server check's limit. The other option sets 100000000.", delegate(bool value)
+		{
+			ValheimMod.SetCarrySafe(value);
+			SyncToggles();
+		}, 46);
+		ToggleRow(pageMain.transform, "Zero inventory weight", ValheimMod.zeroWeight, "Your carried weight is reported as 0. Max carry stays where it is. Turning it off shows the real total again.", delegate(bool value)
+		{
+			ValheimMod.zeroWeight = value;
+		}, 16);
+		SliderRow(pageMain.transform, "Item weight %", ValheimMod.itemWeight, 0f, 100f, "0", delegate(float value)
+		{
+			ValheimMod.itemWeight = Mathf.Clamp(value, 0f, 100f);
+		}, "Scales each item's own weight. 100 is normal. 0 makes items weightless. Max carry stays where it is.");
 		ToggleRow(pageMain.transform, "Keep inventory and skills", ValheimMod.keep, "Death does not drop your items or lower skills.", delegate(bool value)
 		{
 			ValheimMod.keep = value;
@@ -356,66 +381,119 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.hud = value;
 		}, 13);
+		Header(pageMain.transform, "Health and stamina");
+		SliderRow(pageMain.transform, "Health per second", ValheimMod.healthRegen, 0f, 100f, "0", delegate(float value)
+		{
+			ValheimMod.healthRegen = value;
+		});
+		ToggleRow(pageMain.transform, "Health cap (Safe)", ValheimMod.healthSafe, "Keeps max health at 1000. Anything above that is flagged.", delegate(bool value)
+		{
+			ValheimMod.healthSafe = value;
+		}, 52);
+		SliderRow(pageMain.transform, "Extra stamina", ValheimMod.extraStamina, 0f, 400f, "0", delegate(float value)
+		{
+			ValheimMod.extraStamina = value;
+		});
+		ToggleRow(pageMain.transform, "Stamina cap (Safe)", ValheimMod.staminaSafe, "Keeps max stamina at 1000. Anything above that is flagged.", delegate(bool value)
+		{
+			ValheimMod.staminaSafe = value;
+		}, 51);
+		SliderRow(pageMain.transform, "Stamina regen", ValheimMod.staminaRegen, 0f, 10f, "0.00", delegate(float value)
+		{
+			ValheimMod.staminaRegen = value;
+		});
+		SliderRow(pageMain.transform, "Stamina drain", ValheimMod.staminaDrain, 0f, 5f, "0.00", delegate(float value)
+		{
+			ValheimMod.staminaDrain = value;
+		});
 		Header(pageMain.transform, "Actions");
 		Action(pageMain.transform, "Eat something", "Eats one random food through the normal consume path. Makes a free slot if you are already full.", (UnityAction)delegate
 		{
 			ValheimMod.EatRandom();
-		});
+		}, 29);
 		Action(pageMain.transform, "Fill stomach", "Clears your stomach, then eats the best health, stamina, and eitr foods through the normal consume path.", (UnityAction)delegate
 		{
 			ValheimMod.FillStomach();
-		});
+		}, 30);
 		Action(pageMain.transform, "Empty stomach", "Removes every food and sets health, stamina, and eitr back to their base values.", (UnityAction)delegate
 		{
 			ValheimMod.EmptyStomach();
-		});
+		}, 31);
 		Action(pageMain.transform, "Refresh player", "Heals you and strips debuffs.", (UnityAction)delegate
 		{
 			ValheimMod.RefreshPlayer();
-		});
+		}, 32);
 		Action(pageMain.transform, "Max temporary stats", "Tries to apply the rested buff.", (UnityAction)delegate
 		{
 			ValheimMod.MaxTemporary();
-		});
+		}, 33);
 		Action(pageMain.transform, "Repair and refuel inventory", "Sets every carried item's durability back to full.", (UnityAction)delegate
 		{
 			ValheimMod.RepairInventory();
-		});
-		Action(pageMain.transform, "Fuel nearby fires", "Gives you the resin, wood, or coal, then uses the normal fuel action within 12 meters. Stops if your inventory is full. Ore is left alone.", (UnityAction)delegate
+		}, 34);
+		Action(pageMain.transform, "Fuel nearby fires", "Spawns the resin, wood, or coal with the item spawner, then uses the normal fuel action within 12 meters. Stops if your inventory is full. Ore is left alone.", (UnityAction)delegate
 		{
 			ValheimMod.FuelNearby();
-		});
+		}, 41);
 		Action(pageMain.transform, "Repair nearby", "Repairs damaged buildings and other structures within 20 meters. Uses the game's own repair, which does not spend materials.", (UnityAction)delegate
 		{
 			ValheimMod.RepairNearby();
-		});
+		}, 42);
 		Action(pageMain.transform, "Clear notifications", "Hides center-screen messages and dumps the recipe popup queue.", (UnityAction)delegate
 		{
 			ValheimMod.ClearNotes();
-		});
+		}, 35);
 		Header(pageFun.transform, "Movement");
-		ToggleRow(pageFun.transform, "Fly", ValheimMod.fly, "Debug fly on your body. Press the hotkey again to land.", delegate(bool value)
+		ToggleRow(pageFun.transform, "Fly", ValheimMod.fly, "Sets the console fly flag. That flag is a kick. Fly (Safe) does not set it.", delegate(bool value)
 		{
-			ValheimMod.fly = value;
+			ValheimMod.SetFly(value);
+			SyncToggles();
 		}, 15);
+		ToggleRow(pageFun.transform, "Fly (Safe)", ValheimMod.flySafe, "Flies from the camera without the console fly flag. Space up, Ctrl down. Speed stays at 36.", delegate(bool value)
+		{
+			ValheimMod.SetFlySafe(value);
+			SyncToggles();
+		}, 47);
+		ToggleRow(pageFun.transform, "Move speed (Safe)", ValheimMod.speedSafe, "Keeps walk, run, and swim at 36 or below. The movement check watches speed 50 and a 200 unit jump.", delegate(bool value)
+		{
+			ValheimMod.speedSafe = value;
+		}, 53);
+		SliderRow(pageFun.transform, "Move speed", ValheimMod.speed, 0.2f, 8f, "0.00", delegate(float value)
+		{
+			ValheimMod.speed = value;
+		});
+		SliderRow(pageFun.transform, "Jump power", ValheimMod.jumpPower, 0.2f, 8f, "0.00", delegate(float value)
+		{
+			ValheimMod.jumpPower = value;
+		});
 		ToggleRow(pageFun.transform, "Fast boat", ValheimMod.fastBoat, "Pushes the boat you are steering much faster than the sail allows.", delegate(bool value)
 		{
 			ValheimMod.fastBoat = value;
 		}, 23);
-		ToggleRow(pageFun.transform, "Auto-pickup", ValheimMod.pickup, "Picks up nearby drops while on. Off stops it. Range is under Gear, in Tuning.", delegate(bool value)
+		ToggleRow(pageFun.transform, "Auto-pickup", ValheimMod.pickup, "Picks up nearby drops while on. Off stops it.", delegate(bool value)
 		{
 			ValheimMod.pickup = value;
 		}, 11);
-		ToggleRow(pageFun.transform, "Map reveal", ValheimMod.map, "Explores the map. This one does not un-explore when you turn it off.", delegate(bool value)
+		SliderRow(pageFun.transform, "Pickup range", ValheimMod.pickupRange, 1f, 40f, "0", delegate(float value)
 		{
-			ValheimMod.map = value;
+			ValheimMod.pickupRange = value;
+		});
+		ToggleRow(pageFun.transform, "Map reveal", ValheimMod.map, "Calls ExploreAll. That call is watched. This does not un-explore when you turn it off.", delegate(bool value)
+		{
+			ValheimMod.SetMap(value);
+			SyncToggles();
 		}, 14);
+		ToggleRow(pageFun.transform, "Map reveal (Safe)", ValheimMod.mapSafe, "Fills the explored map without calling ExploreAll. Does not un-explore when you turn it off.", delegate(bool value)
+		{
+			ValheimMod.SetMapSafe(value);
+			SyncToggles();
+		}, 50);
 		Header(pages[2].transform, "Building and crafting");
-		ToggleRow(pages[2].transform, "Free build", ValheimMod.freeBuild, "Placement does not spend materials. It does not teach recipes.", delegate(bool value)
+		ToggleRow(pages[2].transform, "Free build", ValheimMod.freeBuild, "When you place a piece, the item spawner adds that piece's materials, then the game spends them. It does not teach recipes.", delegate(bool value)
 		{
 			ValheimMod.freeBuild = value;
 		}, 17);
-		ToggleRow(pages[2].transform, "Free crafting", ValheimMod.freeCraft, "Crafting does not spend materials. Separate from building.", delegate(bool value)
+		ToggleRow(pages[2].transform, "Free crafting", ValheimMod.freeCraft, "When you craft, the item spawner adds the recipe's materials, then the game spends them. Benches and forges still apply.", delegate(bool value)
 		{
 			ValheimMod.freeCraft = value;
 		}, 18);
@@ -427,26 +505,52 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.lessBuild = value;
 		}, 20);
+		SliderRow(pages[2].transform, "Build reach", ValheimMod.reach, 8f, 80f, "0", delegate(float value)
+		{
+			ValheimMod.reach = value;
+		});
 		ToggleRow(pages[2].transform, "Ignore tool tier", ValheimMod.tool, "Hits count as a high tool tier, so a sword can damage rock.", delegate(bool value)
 		{
 			ValheimMod.tool = value;
 		}, 21);
-		ToggleRow(pages[2].transform, "Ignore interact restrictions", ValheimMod.ignoreInteract, "Fires and smelters accept use even when the fuel check would fail.", delegate(bool value)
+		ToggleRow(pages[2].transform, "Ignore interact restrictions", ValheimMod.ignoreInteract, "Spawns fuel with the item spawner and feeds fires and smelters within 12 meters.", delegate(bool value)
 		{
 			ValheimMod.ignoreInteract = value;
 		}, 22);
-		ToggleRow(pages[2].transform, "Instakill", ValheimMod.instakill, "Hits on enemies and building pieces deal a huge amount of damage.", delegate(bool value)
+		ToggleRow(pages[2].transform, "Instakill", ValheimMod.instakill, "Writes 100000 into every damage type. A hit over 55000 is flagged.", delegate(bool value)
 		{
-			ValheimMod.instakill = value;
+			ValheimMod.SetInstakill(value);
+			SyncToggles();
 		}, 24);
+		ToggleRow(pages[2].transform, "Instakill (Safe)", ValheimMod.instakillSafe, "One hit totals 54000, under the 55000 check.", delegate(bool value)
+		{
+			ValheimMod.SetInstakillSafe(value);
+			SyncToggles();
+		}, 48);
+		ToggleRow(pages[2].transform, "Cap damage (Safe)", ValheimMod.capDamage, "Scales a hit down when its total would pass 55000. Covers the damage slider and instakill.", delegate(bool value)
+		{
+			ValheimMod.capDamage = value;
+		}, 49);
+		SliderRow(pages[2].transform, "Damage dealt", ValheimMod.damageMul, 0f, 10f, "0.00", delegate(float value)
+		{
+			ValheimMod.damageMul = value;
+		}, "Scales damage your hits deal. 1 is normal. Cap damage (Safe) keeps the hit total under 55000.");
+		SliderRow(pages[2].transform, "Damage received", ValheimMod.damageRecv, 0f, 10f, "0.00", delegate(float value)
+		{
+			ValheimMod.damageRecv = value;
+		}, "Scales damage your character takes. 1 is normal, 0 is none.");
+		SliderRow(pages[2].transform, "Skill gain", ValheimMod.skillMul, 1f, 50f, "0.0", delegate(float value)
+		{
+			ValheimMod.skillMul = value;
+		});
 		Action(pages[2].transform, "Unlock all recipes", "Teaches every recipe without the popup spam. Free craft no longer does this on its own.", (UnityAction)delegate
 		{
 			ValheimMod.UnlockAll();
-		});
+		}, 36);
 		Action(pages[2].transform, "Forget all recipes", "Clears your known recipe list.", (UnityAction)delegate
 		{
 			ValheimMod.ForgetAll();
-		});
+		}, 37);
 		Header(pages[3].transform, "Spawn");
 		InputField val14 = Field(pages[3].transform, "Item name", ValheimMod.spawnName);
 		((UnityEvent<string>)(object)val14.onEndEdit).AddListener((UnityAction<string>)delegate(string value)
@@ -465,15 +569,15 @@ public static partial class ValheimMenu
 		Action(pages[3].transform, "Spawn into inventory", "Adds the typed item.", (UnityAction)delegate
 		{
 			ValheimMod.Spawn();
-		});
+		}, 38);
 		Action(pages[3].transform, "Open item list", "Search the game's items. Recent spawns are at the top.", (UnityAction)delegate
 		{
 			ToggleList();
-		});
+		}, 43);
 		Action(pages[3].transform, "Show carried items", "Opens a window of what you are carrying. Each row can raise quality, fill the stack, or repair that one item.", (UnityAction)delegate
 		{
 			ToggleCarried();
-		});
+		}, 44);
 		Header(pages[4].transform, "Names and distance");
 		ToggleRow(pages[4].transform, "Enemies", ValheimMod.espEnemy, "Red names for monsters within 80 meters. Enable mod has to be on.", delegate(bool value)
 		{
@@ -492,6 +596,12 @@ public static partial class ValheimMenu
 			ValheimMod.espDrop = value;
 		}, 28);
 		Header(pages[4].transform, "Bases");
+		GameObject serverLine = New("server", pages[4].transform);
+		LayoutElement serverLayout = serverLine.AddComponent<LayoutElement>();
+		serverLayout.minHeight = 22f;
+		serverLayout.preferredHeight = 22f;
+		baseServerLabel = TextOf(serverLine.transform, "Bases are kept per server.", 13, (FontStyle)0, Muted, (TextAnchor)3);
+		((Graphic)baseServerLabel).rectTransform.offsetMin = new Vector2(12f, 0f);
 		InputField baseField = Field(pages[4].transform, "Base name", ValheimMod.baseName);
 		((UnityEvent<string>)(object)baseField.onEndEdit).AddListener((UnityAction<string>)delegate(string value)
 		{
@@ -500,24 +610,26 @@ public static partial class ValheimMenu
 		Action(pages[4].transform, "Save base here", "Stores where you are standing, under the name above.", (UnityAction)delegate
 		{
 			ValheimMod.SaveBase();
-		});
-		Action(pages[4].transform, "Clear bases", "Removes every saved base.", (UnityAction)delegate
+		}, 39);
+		Action(pages[4].transform, "Teleport to last base", "Goes to the last base in this server's list.", (UnityAction)delegate
+		{
+			ValheimMod.TeleportLast();
+		}, 40);
+		Action(pages[4].transform, "Clear bases", "Removes bases saved on this server.", (UnityAction)delegate
 		{
 			ValheimMod.ClearBases();
-		});
-		Action(pages[4].transform, "Open bases", "Opens the saved bases. Go there with your inventory and skills. A portal and a bed are not used.", (UnityAction)delegate
+		}, -1);
+		Action(pages[4].transform, "Open bases", "Opens this server's bases. Go there with your inventory and skills. A portal and a bed are not used.", (UnityAction)delegate
 		{
 			ToggleBases();
-		});
-		ThemeRow(pages[5].transform);
-		Header(pages[5].transform, "Hotkeys");
-		for (int num2 = 0; num2 < HotkeyLabels.Length; num2++)
+		}, 55);
+		ToggleRow(pages[4].transform, "Teleport (Safe)", ValheimMod.glideSafe, "Glides to the base at 36 speed. A direct teleport is blocked and does not kick.", delegate(bool value)
 		{
-			if (num2 != 16)
-			{
-				HotkeyRow(pages[5].transform, num2);
-			}
-		}
+			ValheimMod.glideSafe = value;
+		}, 54);
+		ThemeRow(pages[5].transform);
+		Header(pages[5].transform, "Menu");
+		MenuKeyRow(pages[5].transform);
 		Header(pageSettings.transform, "Tuning");
 		SliderRow(pageSettings.transform, "Menu scroll speed", ValheimMod.menuScroll, 10f, 1000f, "0", delegate(float value)
 		{
@@ -537,50 +649,6 @@ public static partial class ValheimMenu
 					extraScrolls[i].scrollSensitivity = value;
 				}
 			}
-		});
-		SliderRow(pageSettings.transform, "Move speed", ValheimMod.speed, 0.2f, 8f, "0.00", delegate(float value)
-		{
-			ValheimMod.speed = value;
-		});
-		SliderRow(pageSettings.transform, "Jump power", ValheimMod.jumpPower, 0.2f, 8f, "0.00", delegate(float value)
-		{
-			ValheimMod.jumpPower = value;
-		});
-		SliderRow(pageSettings.transform, "Skill gain", ValheimMod.skillMul, 1f, 50f, "0.0", delegate(float value)
-		{
-			ValheimMod.skillMul = value;
-		});
-		SliderRow(pageSettings.transform, "Damage dealt", ValheimMod.damageMul, 0f, 10f, "0.00", delegate(float value)
-		{
-			ValheimMod.damageMul = value;
-		}, "Scales damage your hits deal to enemies and structures. 1 is normal.");
-		SliderRow(pageSettings.transform, "Damage received", ValheimMod.damageRecv, 0f, 10f, "0.00", delegate(float value)
-		{
-			ValheimMod.damageRecv = value;
-		}, "Scales damage your character takes. 1 is normal, 0 is none.");
-		SliderRow(pageSettings.transform, "Stamina regen", ValheimMod.staminaRegen, 0f, 10f, "0.00", delegate(float value)
-		{
-			ValheimMod.staminaRegen = value;
-		});
-		SliderRow(pageSettings.transform, "Stamina drain", ValheimMod.staminaDrain, 0f, 5f, "0.00", delegate(float value)
-		{
-			ValheimMod.staminaDrain = value;
-		});
-		SliderRow(pageSettings.transform, "Extra stamina", ValheimMod.extraStamina, 0f, 400f, "0", delegate(float value)
-		{
-			ValheimMod.extraStamina = value;
-		});
-		SliderRow(pageSettings.transform, "Health per second", ValheimMod.healthRegen, 0f, 100f, "0", delegate(float value)
-		{
-			ValheimMod.healthRegen = value;
-		});
-		SliderRow(pageSettings.transform, "Pickup range", ValheimMod.pickupRange, 1f, 40f, "0", delegate(float value)
-		{
-			ValheimMod.pickupRange = value;
-		});
-		SliderRow(pageSettings.transform, "Build reach", ValheimMod.reach, 8f, 80f, "0", delegate(float value)
-		{
-			ValheimMod.reach = value;
 		});
 		GameObject val16 = New("resize", val5.transform);
 		RectTransform component2 = val16.GetComponent<RectTransform>();
@@ -665,6 +733,22 @@ public static partial class ValheimMenu
 		{
 			Show(captured, menuScrollRect);
 		});
+	}
+
+	public static void SetBaseServer(string where)
+	{
+		if ((UnityEngine.Object)(object)baseServerLabel == (UnityEngine.Object)null)
+		{
+			return;
+		}
+		if (where == null || where.Length == 0)
+		{
+			baseServerLabel.text = "Join a world. Bases stay on that server.";
+		}
+		else
+		{
+			baseServerLabel.text = "This server: " + where;
+		}
 	}
 
 	public static void Status(string text)

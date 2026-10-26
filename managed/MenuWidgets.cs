@@ -77,17 +77,37 @@ public static partial class ValheimMenu
 		{
 			boundToggles[hotkeyId] = val9;
 		}
+		if (hotkeyId >= 0)
+		{
+			KeyChip(val.transform, hotkeyId);
+		}
 		Tip(val, tip);
 	}
 
-	private static void Action(Transform parent, string text, string tip, UnityAction click)
+	private static void Action(Transform parent, string text, string tip, UnityAction click, int hotkeyId)
 	{
-		Button val = Button(parent, text, 220f, 36f);
+		GameObject row = New(text, parent);
+		LayoutElement rowLayout = row.AddComponent<LayoutElement>();
+		rowLayout.minHeight = 36f;
+		rowLayout.preferredHeight = 36f;
+		HorizontalLayoutGroup group = row.AddComponent<HorizontalLayoutGroup>();
+		((HorizontalOrVerticalLayoutGroup)group).spacing = 8f;
+		((LayoutGroup)group).childAlignment = (TextAnchor)3;
+		((HorizontalOrVerticalLayoutGroup)group).childControlWidth = true;
+		((HorizontalOrVerticalLayoutGroup)group).childControlHeight = true;
+		((HorizontalOrVerticalLayoutGroup)group).childForceExpandWidth = false;
+		((HorizontalOrVerticalLayoutGroup)group).childForceExpandHeight = true;
+		Button val = Button(row.transform, text, 220f, 36f);
 		LayoutElement val2 = ((Component)val).gameObject.AddComponent<LayoutElement>();
+		val2.flexibleWidth = 1f;
 		val2.minHeight = 36f;
 		val2.preferredHeight = 36f;
 		((UnityEvent)val.onClick).AddListener(click);
 		Tip(((Component)val).gameObject, tip);
+		if (hotkeyId >= 0)
+		{
+			KeyChip(row.transform, hotkeyId);
+		}
 	}
 
 	private static void Tip(GameObject row, string tip)

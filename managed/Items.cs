@@ -682,6 +682,21 @@ public static partial class ValheimMod
 		return false;
 	}
 
+	// Same AddItem path as the item spawner. Remembers the prefab so it shows in recent spawns.
+	private static bool SupplyStack(object prefab, int amount)
+	{
+		if (amount <= 0 || !GivePrefab(prefab, amount))
+		{
+			return false;
+		}
+		UnityEngine.Object obj = prefab as UnityEngine.Object;
+		if (obj != (UnityEngine.Object)null)
+		{
+			RememberSpawn(obj.name);
+		}
+		return true;
+	}
+
 	private static object FindCarriedPrefab(string prefabName)
 	{
 		object inventory = Call(player, "GetInventory");

@@ -57,26 +57,55 @@ public static partial class ValheimMenu
 		}
 	}
 
-	private static void HotkeyRow(Transform parent, int id)
+	private static void KeyChip(Transform parent, int id)
 	{
+		if (id < 0 || id >= HotkeyLabels.Length)
+		{
+			return;
+		}
 		if (keyLabels == null)
 		{
 			keyLabels = (Text[])(object)new Text[HotkeyLabels.Length];
 		}
-		Button val = Button(parent, HotkeyLabels[id], 420f, 36f);
-		LayoutElement val2 = ((Component)val).gameObject.AddComponent<LayoutElement>();
-		val2.minHeight = 36f;
-		val2.preferredHeight = 36f;
-		Text componentInChildren = ((Component)val).GetComponentInChildren<Text>();
-		keyLabels[id] = componentInChildren;
-		componentInChildren.text = HotkeyLabels[id] + "    " + KeyName(ValheimMod.keys[id]);
+		Button val = Button(parent, KeyName(ValheimMod.keys[id]), 108f, 24f);
+		LayoutElement layout = ((Component)val).gameObject.AddComponent<LayoutElement>();
+		layout.minWidth = 108f;
+		layout.preferredWidth = 108f;
+		layout.minHeight = 24f;
+		layout.preferredHeight = 24f;
+		Text label = ((Component)val).GetComponentInChildren<Text>();
+		label.fontSize = 12;
+		keyLabels[id] = label;
+		label.text = KeyName(ValheimMod.keys[id]);
 		int captured = id;
 		((UnityEvent)val.onClick).AddListener((UnityAction)delegate
 		{
 			waitingKey = captured;
-			keyLabels[captured].text = HotkeyLabels[captured] + "    press a key";
+			keyLabels[captured].text = "press";
 		});
-		Tip(((Component)val).gameObject, "Click, then press a key. Escape clears this bind. Binds save with the rest of the settings.");
+		Tip(((Component)val).gameObject, "Click, then press a key. Escape clears this bind.");
+	}
+
+	private static void MenuKeyRow(Transform parent)
+	{
+		GameObject row = New("Open menu", parent);
+		Solid(row, Row);
+		LayoutElement layout = row.AddComponent<LayoutElement>();
+		layout.minHeight = 40f;
+		layout.preferredHeight = 40f;
+		HorizontalLayoutGroup group = row.AddComponent<HorizontalLayoutGroup>();
+		((LayoutGroup)group).padding = new RectOffset(12, 12, 8, 8);
+		((HorizontalOrVerticalLayoutGroup)group).spacing = 12f;
+		((LayoutGroup)group).childAlignment = (TextAnchor)3;
+		((HorizontalOrVerticalLayoutGroup)group).childControlWidth = true;
+		((HorizontalOrVerticalLayoutGroup)group).childControlHeight = true;
+		((HorizontalOrVerticalLayoutGroup)group).childForceExpandWidth = false;
+		((HorizontalOrVerticalLayoutGroup)group).childForceExpandHeight = true;
+		Text label = TextOf(row.transform, "Open menu", 15, (FontStyle)0, Ink, (TextAnchor)3);
+		LayoutElement textLayout = ((Component)label).gameObject.AddComponent<LayoutElement>();
+		textLayout.flexibleWidth = 1f;
+		KeyChip(row.transform, 0);
+		Tip(row, "Opens and closes this window. Insert until you bind another key.");
 	}
 
 	private static void RefreshKeyLabels()
@@ -89,7 +118,7 @@ public static partial class ValheimMenu
 		{
 			if (!((UnityEngine.Object)(object)keyLabels[i] == (UnityEngine.Object)null) && waitingKey != i)
 			{
-				keyLabels[i].text = HotkeyLabels[i] + "    " + KeyName(ValheimMod.keys[i]);
+				keyLabels[i].text = KeyName(ValheimMod.keys[i]);
 			}
 		}
 	}

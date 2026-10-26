@@ -13,7 +13,7 @@ using UnityEngine;
 // Partial of ValheimMod. csc /langversion:5. Keep new syntax out of these files.
 public static partial class ValheimMod
 {
-	public const int HotkeyCount = 45;
+	public const int HotkeyCount = 56;
 
 	private static bool ready;
 
@@ -28,6 +28,8 @@ public static partial class ValheimMod
 	public static bool noFall;
 
 	public static bool carry;
+
+	public static bool zeroWeight;
 
 	public static bool keep;
 
@@ -95,6 +97,8 @@ public static partial class ValheimMod
 
 	public static float menuScroll = 40f;
 
+	public static float itemWeight = 100f;
+
 	public static bool espEnemy;
 
 	public static bool espPlayer;
@@ -111,6 +115,12 @@ public static partial class ValheimMod
 	}
 
 	public static readonly List<BaseSpot> bases = new List<BaseSpot>();
+
+	private static readonly Dictionary<string, List<BaseSpot>> baseBooks = new Dictionary<string, List<BaseSpot>>();
+
+	private static readonly List<BaseSpot> legacyBases = new List<BaseSpot>();
+
+	private static string baseKey = "";
 
 	public static string baseName = "Base";
 
@@ -131,8 +141,6 @@ public static partial class ValheimMod
 	private static object player;
 
 	private static bool mapDone;
-
-	private static bool flyLatched;
 
 	private static bool godLatched;
 
@@ -173,31 +181,9 @@ public static partial class ValheimMod
 			LoadConfig();
 			Harmony harmony = new Harmony("valheim.mod");
 			playerType = FindType("Player");
-			Patch(harmony, playerType, "UseStamina", "ScaleStamina");
-			Patch(harmony, playerType, "UseEitr", "SkipEitr");
-			Patch(harmony, playerType, "UnequipDeathDropItems", "SkipDeathDrop");
-			PatchBool(harmony, playerType, "HaveRequirements", "Requirements");
-			PatchPost(harmony, playerType, "GetMaxCarryWeight", typeof(float), "Carry");
-			PatchPost(harmony, playerType, "GetMaxStamina", typeof(float), "MaxStamina");
-			PatchPost(harmony, playerType, "GetJogSpeedFactor", typeof(float), "SpeedFactor");
-			PatchPost(harmony, playerType, "GetRunSpeedFactor", typeof(float), "SpeedFactor");
-			Type type = FindType("Skills");
-			Patch(harmony, type, "OnDeath", "SkipDeathDrop");
-			Patch(harmony, type, "LowerAllSkills", "SkipDeathDrop");
-			PatchSkill(harmony);
-			Type type2 = FindType("Character");
-			Patch(harmony, type2, "AddNoise", "SkipNoise");
-			Patch(harmony, type2, "UpdateNoise", "SkipNoise");
-			Patch(harmony, type2, "Damage", "SkipGod");
-			PatchIncoming(harmony, type2);
-			Patch(harmony, FindType("Humanoid"), "DrainEquipedItemDurability", "SkipDurability");
-			PatchPost(harmony, FindType("CraftingStation"), "HaveBuildStationInRange", typeof(bool), "Station");
-			PatchPost(harmony, FindType("Fireplace"), "CanUseItems", typeof(bool), "InteractOk");
-			PatchPost(harmony, FindType("Smelter"), "CanUseItems", typeof(bool), "InteractOk");
-			PatchTool(harmony);
-			PatchWeaponDamage(harmony);
-			PatchCheatMarks(harmony);
 			PatchGuard(harmony);
+			PatchCosts(harmony);
+			PatchSafe(harmony);
 			ready = true;
 			Log("valheim_mod ready. Insert opens the menu.");
 		}
@@ -217,30 +203,19 @@ public static partial class ValheimMod
 		{
 			ReadHotkeys();
 			player = StaticField(playerType, "m_localPlayer");
+			SyncServerBases();
 			if (player != null)
 			{
 				ScrubCheatItems();
 				GuardSweep();
+				ApplyDirect();
+				ApplyCarry();
+				ScrubFlags();
 			}
 			UpdateEsp();
 			if (player == null || !master)
 			{
-				if (!fly)
-				{
-					flyLatched = false;
-				}
 				return;
-			}
-			if (god)
-			{
-				SetBool(player, "m_godMode", true);
-				godLatched = true;
-				Heal();
-			}
-			else if (godLatched)
-			{
-				SetBool(player, "m_godMode", false);
-				godLatched = false;
 			}
 			if (eitr)
 			{
@@ -254,11 +229,9 @@ public static partial class ValheimMod
 			}
 			ApplyJump();
 			ApplyRegen();
-			ApplyFly();
 			ApplyBoat();
 			ApplySkillCooldown();
 			ApplyHealth();
-			ApplyCarry();
 			ApplyBuildReach();
 			if (lessBuild)
 			{
@@ -293,7 +266,7 @@ public static partial class ValheimMod
 					SetBool(obj, "m_userHidden", false);
 				}
 			}
-			if (map && !mapDone)
+			if (map && !mapSafe && !mapDone)
 			{
 				object obj2 = Instance("Minimap");
 				if (obj2 != null)
@@ -302,6 +275,10 @@ public static partial class ValheimMod
 					mapDone = true;
 					Log("map explored");
 				}
+			}
+			if (MapSafePending() && ExploreSafeMap())
+			{
+				MapSafeFinished();
 			}
 			if (debuff)
 			{

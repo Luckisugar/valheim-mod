@@ -11,49 +11,98 @@ public static partial class ValheimMod
 	{
 		try
 		{
-			if (player == null)
+			int num = FeedStations(false);
+			if (num >= 0)
 			{
-				Note("fuel skipped, no local player");
-				return;
+				Note("fueled " + num);
 			}
-			Vector3 origin = PlayerPos();
-			List<Component> stations = new List<Component>();
-			List<object> prefabs = new List<object>();
-			List<string> names = new List<string>();
-			List<int> counts = new List<int>();
-			CollectFuel("Fireplace", origin, stations, prefabs, names, counts);
-			CollectFuel("Smelter", origin, stations, prefabs, names, counts);
-			if (stations.Count == 0)
-			{
-				Note("fueled 0");
-				return;
-			}
-			object inventory = Call(player, "GetInventory");
-			if (!RoomFor(inventory, names, prefabs, counts))
-			{
-				Tell("Inventory full");
-				return;
-			}
-			for (int i = 0; i < prefabs.Count; i++)
-			{
-				GivePrefab(prefabs[i], counts[i]);
-			}
-			int num = 0;
-			for (int j = 0; j < stations.Count; j++)
-			{
-				Component station = stations[j];
-				bool fed = station.GetType().Name == "Smelter" ? FeedSmelter(station) : FeedFire(station);
-				if (fed)
-				{
-					num++;
-				}
-			}
-			Note("fueled " + num);
 		}
 		catch (Exception ex)
 		{
 			Note("fuel: " + ex.Message);
 		}
+	}
+
+	private static void KeepFueled()
+	{
+		try
+		{
+			FeedStations(true);
+		}
+		catch (Exception ex)
+		{
+			Log("fuel: " + ex.Message);
+		}
+	}
+
+	private static int FeedStations(bool fill)
+	{
+		if (player == null)
+		{
+			if (!fill)
+			{
+				Note("fuel skipped, no local player");
+			}
+			return -1;
+		}
+		Vector3 origin = PlayerPos();
+		List<Component> stations = new List<Component>();
+		List<object> prefabs = new List<object>();
+		List<string> names = new List<string>();
+		List<int> counts = new List<int>();
+		CollectFuel("Fireplace", origin, stations, prefabs, names, counts);
+		CollectFuel("Smelter", origin, stations, prefabs, names, counts);
+		if (stations.Count == 0)
+		{
+			return 0;
+		}
+		object inventory = Call(player, "GetInventory");
+		if (!fill && !RoomFor(inventory, names, prefabs, counts))
+		{
+			Tell("Inventory full");
+			return -1;
+		}
+		int num = 0;
+		for (int j = 0; j < stations.Count; j++)
+		{
+			Component station = stations[j];
+			int guard = fill ? 30 : 1;
+			bool fed = false;
+			while (guard > 0 && !FuelFull(station))
+			{
+				guard--;
+				object drop = FuelDrop(station);
+				Component fuelPrefab = drop as Component;
+				if ((UnityEngine.Object)(object)fuelPrefab == (UnityEngine.Object)null)
+				{
+					break;
+				}
+				float before = FuelAmount(station);
+				if (!SupplyStack(fuelPrefab.gameObject, 1))
+				{
+					if (!fill)
+					{
+						Tell("Inventory full");
+					}
+					return -1;
+				}
+				bool once = station.GetType().Name == "Smelter" ? FeedSmelter(station) : FeedFire(station);
+				if (!once)
+				{
+					break;
+				}
+				fed = true;
+				if (!fill || FuelAmount(station) <= before)
+				{
+					break;
+				}
+			}
+			if (fed)
+			{
+				num++;
+			}
+		}
+		return num;
 	}
 
 	public static void RepairNearby()
@@ -254,14 +303,19 @@ public static partial class ValheimMod
 		{
 			return false;
 		}
+		return FuelAmount(piece) >= max - 0.01f;
+	}
+
+	private static float FuelAmount(Component piece)
+	{
 		object view = FieldValue(piece, "m_nview");
 		object zdo = Call(view, "GetZDO");
 		object amount = Call(zdo, "GetFloat", "fuel", 0f);
 		if (amount is float)
 		{
-			return (float)amount >= max - 0.01f;
+			return (float)amount;
 		}
-		return false;
+		return 0f;
 	}
 
 	private static object FieldValue(object target, string name)

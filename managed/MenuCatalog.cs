@@ -487,9 +487,16 @@ public static partial class ValheimMenu
 		{
 			UnityEngine.Object.DestroyImmediate((UnityEngine.Object)(object)((Component)baseRows.GetChild(num)).gameObject);
 		}
+		string where = ValheimMod.BaseWhere();
+		if (where.Length == 0)
+		{
+			Header(baseRows, "Join a world. Each server keeps its own bases.");
+			return;
+		}
+		Header(baseRows, where);
 		if (ValheimMod.bases.Count == 0)
 		{
-			Header(baseRows, "No bases saved.");
+			Header(baseRows, "No bases saved on this server.");
 			return;
 		}
 		for (int i = 0; i < ValheimMod.bases.Count; i++)

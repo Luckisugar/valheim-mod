@@ -51,6 +51,9 @@ public static partial class ValheimMod
 			case "god":
 				god = Flag(text4);
 				continue;
+			case "godsafe":
+				godSafe = Flag(text4);
+				continue;
 			case "stamina":
 				stamina = Flag(text4);
 				continue;
@@ -66,8 +69,28 @@ public static partial class ValheimMod
 			case "fly":
 				fly = Flag(text4);
 				continue;
+			case "flysafe":
+				flySafe = Flag(text4);
+				continue;
 			case "carry":
 				carry = Flag(text4);
+				continue;
+			case "carrysafe":
+				carrySafe = Flag(text4);
+				continue;
+			case "zeroweight":
+				zeroWeight = Flag(text4);
+				continue;
+			case "itemweight":
+				itemWeight = Float(text4, itemWeight);
+				if (itemWeight < 0f)
+				{
+					itemWeight = 0f;
+				}
+				if (itemWeight > 100f)
+				{
+					itemWeight = 100f;
+				}
 				continue;
 			case "skill":
 				skillMul = Float(text4, skillMul);
@@ -83,6 +106,9 @@ public static partial class ValheimMod
 				continue;
 			case "map":
 				map = Flag(text4);
+				continue;
+			case "mapsafe":
+				mapSafe = Flag(text4);
 				continue;
 			case "keep":
 				keep = Flag(text4);
@@ -126,6 +152,12 @@ public static partial class ValheimMod
 			case "instakill":
 				instakill = Flag(text4);
 				continue;
+			case "instakillsafe":
+				instakillSafe = Flag(text4);
+				continue;
+			case "capdamage":
+				capDamage = Flag(text4);
+				continue;
 			case "jumpinf":
 				infiniteJump = Flag(text4);
 				continue;
@@ -152,6 +184,18 @@ public static partial class ValheimMod
 				continue;
 			case "extrastamina":
 				extraStamina = Float(text4, extraStamina);
+				continue;
+			case "staminasafe":
+				staminaSafe = Flag(text4);
+				continue;
+			case "healthsafe":
+				healthSafe = Flag(text4);
+				continue;
+			case "speedsafe":
+				speedSafe = Flag(text4);
+				continue;
+			case "glidesafe":
+				glideSafe = Flag(text4);
 				continue;
 			case "healthregen":
 				healthRegen = Float(text4, healthRegen);
@@ -192,26 +236,21 @@ public static partial class ValheimMod
 				if (array2.Length == 3)
 				{
 					BaseSpot baseSpot = new BaseSpot();
-					baseSpot.name = "Base " + (bases.Count + 1);
+					baseSpot.name = "Base " + (legacyBases.Count + 1);
 					baseSpot.pos = new Vector3(Float(array2[0], 0f), Float(array2[1], 0f), Float(array2[2], 0f));
-					bases.Add(baseSpot);
+					legacyBases.Add(baseSpot);
 				}
 				break;
 			}
 			case "base":
+				AddStoredBase("", text4);
+				break;
+			case "svbase":
 			{
-				int pipe = text4.IndexOf('|');
-				if (pipe > 0)
+				int cut = text4.IndexOf('|');
+				if (cut > 0)
 				{
-					string[] array3 = text4.Substring(0, pipe).Split(',');
-					string text5 = text4.Substring(pipe + 1).Trim();
-					if (array3.Length == 3 && text5.Length > 0)
-					{
-						BaseSpot baseSpot2 = new BaseSpot();
-						baseSpot2.name = text5;
-						baseSpot2.pos = new Vector3(Float(array3[0], 0f), Float(array3[1], 0f), Float(array3[2], 0f));
-						bases.Add(baseSpot2);
-					}
+					AddStoredBase(text4.Substring(0, cut), text4.Substring(cut + 1));
 				}
 				break;
 			}
@@ -232,8 +271,54 @@ public static partial class ValheimMod
 				break;
 			}
 		}
+		PreferSafe();
 		saveReady = true;
 		savedDump = DumpSettings();
+	}
+
+	private static void AddStoredBase(string key, string body)
+	{
+		int pipe = body.IndexOf('|');
+		if (pipe <= 0)
+		{
+			return;
+		}
+		string[] parts = body.Substring(0, pipe).Split(',');
+		string name = body.Substring(pipe + 1).Trim();
+		if (parts.Length != 3 || name.Length == 0)
+		{
+			return;
+		}
+		BaseSpot spot = new BaseSpot();
+		spot.name = name;
+		spot.pos = new Vector3(Float(parts[0], 0f), Float(parts[1], 0f), Float(parts[2], 0f));
+		if (key == null || key.Length == 0)
+		{
+			legacyBases.Add(spot);
+			return;
+		}
+		List<BaseSpot> book;
+		if (!baseBooks.TryGetValue(key, out book))
+		{
+			book = new List<BaseSpot>();
+			baseBooks[key] = book;
+		}
+		if (book.Count >= 24)
+		{
+			return;
+		}
+		book.Add(spot);
+	}
+
+	private static void AppendBaseLine(StringBuilder stringBuilder, string prefix, BaseSpot spot)
+	{
+		stringBuilder.Append(prefix).Append(spot.pos.x.ToString(CultureInfo.InvariantCulture)).Append(",")
+			.Append(spot.pos.y.ToString(CultureInfo.InvariantCulture))
+			.Append(",")
+			.Append(spot.pos.z.ToString(CultureInfo.InvariantCulture))
+			.Append("|")
+			.Append(spot.name)
+			.Append("\r\n");
 	}
 
 	private static void MaybeSave()
@@ -272,15 +357,23 @@ public static partial class ValheimMod
 		StringBuilder stringBuilder = new StringBuilder();
 		stringBuilder.Append("master=").Append(master ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("god=").Append(god ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("godsafe=").Append(godSafe ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("nofall=").Append(noFall ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("speed=").Append(speed.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
 		stringBuilder.Append("fly=").Append(fly ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("flysafe=").Append(flySafe ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("carry=").Append(carry ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("carrysafe=").Append(carrySafe ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("speedsafe=").Append(speedSafe ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("glidesafe=").Append(glideSafe ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("zeroweight=").Append(zeroWeight ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("itemweight=").Append(itemWeight.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
 		stringBuilder.Append("skill=").Append(skillMul.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
 		stringBuilder.Append("spawn=").Append(spawnName).Append("\r\n");
 		stringBuilder.Append("spawn_amount=").Append(spawnAmount).Append("\r\n");
 		stringBuilder.Append("hud=").Append(hud ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("map=").Append(map ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("mapsafe=").Append(mapSafe ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("keep=").Append(keep ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("pickup=").Append(pickup ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("freebuild=").Append(freeBuild ? "1" : "0").Append("\r\n");
@@ -295,6 +388,8 @@ public static partial class ValheimMod
 		stringBuilder.Append("station=").Append(ignoreStation ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("lessbuild=").Append(lessBuild ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("instakill=").Append(instakill ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("instakillsafe=").Append(instakillSafe ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("capdamage=").Append(capDamage ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("jumpinf=").Append(infiniteJump ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("boat=").Append(fastBoat ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("unbreakable=").Append(unbreakable ? "1" : "0").Append("\r\n");
@@ -304,6 +399,8 @@ public static partial class ValheimMod
 		stringBuilder.Append("staminaregen=").Append(staminaRegen.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
 		stringBuilder.Append("staminadrain=").Append(staminaDrain.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
 		stringBuilder.Append("extrastamina=").Append(extraStamina.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+		stringBuilder.Append("staminasafe=").Append(staminaSafe ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("healthsafe=").Append(healthSafe ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("healthregen=").Append(healthRegen.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
 		stringBuilder.Append("pickuprange=").Append(pickupRange.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
 		stringBuilder.Append("scroll=").Append(menuScroll.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
@@ -321,16 +418,18 @@ public static partial class ValheimMod
 			}
 		}
 		stringBuilder.Append("basename=").Append(baseName.Replace("\r", " ").Replace("\n", " ")).Append("\r\n");
-		for (int j = 0; j < bases.Count; j++)
+		RememberBases();
+		foreach (KeyValuePair<string, List<BaseSpot>> pair in baseBooks)
 		{
-			BaseSpot baseSpot = bases[j];
-			stringBuilder.Append("base=").Append(baseSpot.pos.x.ToString(CultureInfo.InvariantCulture)).Append(",")
-				.Append(baseSpot.pos.y.ToString(CultureInfo.InvariantCulture))
-				.Append(",")
-				.Append(baseSpot.pos.z.ToString(CultureInfo.InvariantCulture))
-				.Append("|")
-				.Append(baseSpot.name)
-				.Append("\r\n");
+			List<BaseSpot> list = pair.Value;
+			for (int j = 0; j < list.Count; j++)
+			{
+				AppendBaseLine(stringBuilder, "svbase=" + pair.Key + "|", list[j]);
+			}
+		}
+		for (int legacy = 0; legacy < legacyBases.Count; legacy++)
+		{
+			AppendBaseLine(stringBuilder, "base=", legacyBases[legacy]);
 		}
 		for (int k = 0; k < recentSpawns.Count; k++)
 		{

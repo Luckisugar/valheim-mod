@@ -153,11 +153,25 @@ public static partial class ValheimMod
 		return false;
 	}
 
-	public static void Carry(ref float __result)
+	public static void ScaleItemWeight(ref float __result)
 	{
-		if (master && carry)
+		if (!master || itemWeight >= 100f)
 		{
-			__result = 100000000f;
+			return;
+		}
+		__result *= itemWeight / 100f;
+	}
+
+	public static void ZeroWeight(object __instance, ref float __result)
+	{
+		if (!master || !zeroWeight || player == null || __instance == null)
+		{
+			return;
+		}
+		object inventory = Call(player, "GetInventory");
+		if (inventory != null && object.ReferenceEquals(__instance, inventory))
+		{
+			__result = 0f;
 		}
 	}
 
@@ -403,6 +417,31 @@ public static partial class ValheimMod
 				harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), prefix));
 			}
 		}
+	}
+
+	private static void PatchItemWeight(Harmony harmony)
+	{
+		Type type = FindNested("ItemDrop", "ItemData");
+		if (type == null)
+		{
+			return;
+		}
+		MethodInfo[] methods = type.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+		int num = 0;
+		foreach (MethodInfo methodInfo in methods)
+		{
+			if (methodInfo.ReturnType != typeof(float))
+			{
+				continue;
+			}
+			if (methodInfo.Name != "GetWeight" && methodInfo.Name != "GetNonStackedWeight")
+			{
+				continue;
+			}
+			harmony.Patch(methodInfo, null, new HarmonyMethod(typeof(ValheimMod), "ScaleItemWeight"));
+			num++;
+		}
+		Log("patch item weight x" + num);
 	}
 
 	private static void PatchPost(Harmony harmony, Type type, string method, Type ret, string postfix)

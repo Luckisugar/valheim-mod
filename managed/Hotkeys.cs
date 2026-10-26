@@ -62,6 +62,8 @@ public static partial class ValheimMod
 			return master;
 		case 2:
 			return god;
+		case 45:
+			return godSafe;
 		case 3:
 			return eitr;
 		case 4:
@@ -76,6 +78,10 @@ public static partial class ValheimMod
 			return noSkillCd;
 		case 9:
 			return carry;
+		case 46:
+			return carrySafe;
+		case 16:
+			return zeroWeight;
 		case 10:
 			return keep;
 		case 11:
@@ -86,10 +92,12 @@ public static partial class ValheimMod
 			return hud;
 		case 14:
 			return map;
+		case 50:
+			return mapSafe;
 		case 15:
 			return fly;
-		case 16:
-			return false;
+		case 47:
+			return flySafe;
 		case 17:
 			return freeBuild;
 		case 18:
@@ -106,6 +114,18 @@ public static partial class ValheimMod
 			return fastBoat;
 		case 24:
 			return instakill;
+		case 48:
+			return instakillSafe;
+		case 49:
+			return capDamage;
+		case 51:
+			return staminaSafe;
+		case 52:
+			return healthSafe;
+		case 53:
+			return speedSafe;
+		case 54:
+			return glideSafe;
 		case 25:
 			return espEnemy;
 		case 26:
@@ -127,7 +147,10 @@ public static partial class ValheimMod
 			master = value;
 			break;
 		case 2:
-			god = value;
+			SetGod(value);
+			break;
+		case 45:
+			SetGodSafe(value);
 			break;
 		case 3:
 			eitr = value;
@@ -148,7 +171,13 @@ public static partial class ValheimMod
 			noSkillCd = value;
 			break;
 		case 9:
-			carry = value;
+			SetCarry(value);
+			break;
+		case 46:
+			SetCarrySafe(value);
+			break;
+		case 16:
+			zeroWeight = value;
 			break;
 		case 10:
 			keep = value;
@@ -163,10 +192,16 @@ public static partial class ValheimMod
 			hud = value;
 			break;
 		case 14:
-			map = value;
+			SetMap(value);
+			break;
+		case 50:
+			SetMapSafe(value);
 			break;
 		case 15:
-			fly = value;
+			SetFly(value);
+			break;
+		case 47:
+			SetFlySafe(value);
 			break;
 		case 17:
 			freeBuild = value;
@@ -190,7 +225,25 @@ public static partial class ValheimMod
 			fastBoat = value;
 			break;
 		case 24:
-			instakill = value;
+			SetInstakill(value);
+			break;
+		case 48:
+			SetInstakillSafe(value);
+			break;
+		case 49:
+			capDamage = value;
+			break;
+		case 51:
+			staminaSafe = value;
+			break;
+		case 52:
+			healthSafe = value;
+			break;
+		case 53:
+			speedSafe = value;
+			break;
+		case 54:
+			glideSafe = value;
 			break;
 		case 25:
 			espEnemy = value;
@@ -261,7 +314,19 @@ public static partial class ValheimMod
 		case 44:
 			ValheimMenu.ToggleCarried();
 			break;
+		case 55:
+			ValheimMenu.ToggleBases();
+			break;
 		}
+	}
+
+	private static bool IsHotkeyAction(int id)
+	{
+		if (id >= 29 && id <= 44)
+		{
+			return true;
+		}
+		return id == 55;
 	}
 
 	private static void ReadHotkeys()
@@ -285,7 +350,7 @@ public static partial class ValheimMod
 					ValheimMenu.Toggle();
 					continue;
 				}
-				if (i >= 29)
+				if (IsHotkeyAction(i))
 				{
 					RunAction(i);
 					continue;

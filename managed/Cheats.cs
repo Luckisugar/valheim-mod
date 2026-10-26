@@ -163,7 +163,9 @@ public static partial class ValheimMod
 
 	private static void ApplyCarry()
 	{
-		if (carry)
+		bool huge = master && carry && !carrySafe;
+		bool legal = master && carrySafe;
+		if (huge || legal)
 		{
 			if (carryBase < 0f)
 			{
@@ -172,6 +174,14 @@ public static partial class ValheimMod
 				{
 					carryBase = 300f;
 				}
+			}
+			if (huge)
+			{
+				SetFloat(player, "m_maxCarryWeight", 100000000f);
+			}
+			else
+			{
+				FitCarryField();
 			}
 		}
 		else if (carryBase >= 0f)
@@ -198,23 +208,6 @@ public static partial class ValheimMod
 			SetFloat(player, "m_maxPlaceDistance", placeBase);
 			SetFloat(player, "m_placeDelay", delayBase);
 			placeBase = -1f;
-		}
-	}
-
-	private static void ApplyFly()
-	{
-		if (!fly)
-		{
-			if (flyLatched)
-			{
-				SetBool(player, "m_debugFly", false);
-				flyLatched = false;
-			}
-		}
-		else if (!flyLatched)
-		{
-			SetBool(player, "m_debugFly", true);
-			flyLatched = true;
 		}
 	}
 

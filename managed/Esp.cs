@@ -221,11 +221,179 @@ public static partial class ValheimMod
 		}
 	}
 
+	public static void SyncServerBases()
+	{
+		string next = CurrentServerKey();
+		if (next == baseKey)
+		{
+			ValheimMenu.SetBaseServer(BaseWhere());
+			return;
+		}
+		RememberBases();
+		baseKey = next;
+		bases.Clear();
+		if (next.Length > 0)
+		{
+			if (!baseBooks.ContainsKey(next) && legacyBases.Count > 0)
+			{
+				List<BaseSpot> moved = new List<BaseSpot>();
+				for (int i = 0; i < legacyBases.Count; i++)
+				{
+					moved.Add(legacyBases[i]);
+				}
+				baseBooks[next] = moved;
+				legacyBases.Clear();
+				Note("old bases kept on this server");
+			}
+			List<BaseSpot> book;
+			if (baseBooks.TryGetValue(next, out book))
+			{
+				for (int j = 0; j < book.Count; j++)
+				{
+					bases.Add(book[j]);
+				}
+			}
+		}
+		ValheimMenu.SetBaseServer(BaseWhere());
+		ValheimMenu.FillBases();
+	}
+
+	public static string BaseWhere()
+	{
+		if (baseKey.Length == 0)
+		{
+			return "";
+		}
+		string title = WorldTitle();
+		if (title.Length == 0)
+		{
+			return "This server";
+		}
+		return title;
+	}
+
+	private static void RememberBases()
+	{
+		if (baseKey.Length == 0)
+		{
+			return;
+		}
+		List<BaseSpot> copy = new List<BaseSpot>();
+		for (int i = 0; i < bases.Count; i++)
+		{
+			copy.Add(bases[i]);
+		}
+		baseBooks[baseKey] = copy;
+	}
+
+	private static string CurrentServerKey()
+	{
+		try
+		{
+			Type type = FindType("ZNet");
+			if (type == null)
+			{
+				return "";
+			}
+			object instance = StaticField(type, "m_instance");
+			if (instance == null)
+			{
+				return "";
+			}
+			object uidObj = Call(instance, "GetWorldUID");
+			if (!(uidObj is long) || (long)uidObj == 0L)
+			{
+				return "";
+			}
+			string uid = ((long)uidObj).ToString(CultureInfo.InvariantCulture);
+			object dedicatedObj = Call(instance, "IsCurrentServerDedicated");
+			bool dedicated = dedicatedObj is bool && (bool)dedicatedObj;
+			if (!dedicated)
+			{
+				return "w" + uid;
+			}
+			ulong steam = 0UL;
+			FieldInfo steamField = type.GetField("m_serverSteamID", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+			if (steamField != null)
+			{
+				object steamObj = steamField.GetValue(null);
+				if (steamObj is ulong)
+				{
+					steam = (ulong)steamObj;
+				}
+			}
+			if (steam != 0UL)
+			{
+				return "s" + steam.ToString(CultureInfo.InvariantCulture) + "w" + uid;
+			}
+			string host = StaticString(type, "m_serverHost");
+			if (host.Length > 0)
+			{
+				return "h" + host + "w" + uid;
+			}
+			return "w" + uid;
+		}
+		catch (Exception ex)
+		{
+			Log("server key: " + ex.Message);
+			return "";
+		}
+	}
+
+	private static string WorldTitle()
+	{
+		Type type = FindType("ZNet");
+		if (type == null)
+		{
+			return "";
+		}
+		object instance = StaticField(type, "m_instance");
+		if (instance == null)
+		{
+			return "";
+		}
+		object nameObj = Call(instance, "GetWorldName");
+		string world = nameObj != null ? nameObj.ToString() : "";
+		object dedicatedObj = Call(instance, "IsCurrentServerDedicated");
+		bool dedicated = dedicatedObj is bool && (bool)dedicatedObj;
+		string server = StaticString(type, "m_ServerName");
+		if (dedicated && server.Length > 0 && !string.Equals(server, world, StringComparison.Ordinal))
+		{
+			if (world.Length == 0)
+			{
+				return server;
+			}
+			return server + " / " + world;
+		}
+		return world;
+	}
+
+	private static string StaticString(Type type, string name)
+	{
+		FieldInfo field = type.GetField(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+		if (field == null)
+		{
+			return "";
+		}
+		object value = field.GetValue(null);
+		if (value == null)
+		{
+			return "";
+		}
+		string text = value.ToString().Replace("|", " ").Replace("\r", " ").Replace("\n", " ").Trim();
+		if (text.Length > 48)
+		{
+			text = text.Substring(0, 48);
+		}
+		return text;
+	}
+
 	public static void SaveBase()
 	{
-		if (player == null)
+		SyncServerBases();
+		if (player == null || baseKey.Length == 0)
 		{
-			Note("base skipped, no local player");
+			Note("base skipped, join a world first");
 			return;
 		}
 		string text = CleanBaseName(baseName);
@@ -265,6 +433,11 @@ public static partial class ValheimMod
 		Quaternion val = (Quaternion)value.GetType().GetProperty("rotation").GetValue(value, null);
 		Vector3 pos = baseSpot.pos;
 		pos.y += 0.2f;
+		if (master && glideSafe)
+		{
+			BeginGlide(pos, baseSpot.name);
+			return;
+		}
 		Call(player, "TeleportTo", pos, val, true);
 		Note("teleport " + baseSpot.name);
 	}
@@ -333,8 +506,13 @@ public static partial class ValheimMod
 
 	public static void ClearBases()
 	{
+		if (baseKey.Length == 0)
+		{
+			Note("join a world first");
+			return;
+		}
 		bases.Clear();
-		Note("bases cleared");
+		Note("bases cleared on this server");
 		ValheimMenu.FillBases();
 	}
 
