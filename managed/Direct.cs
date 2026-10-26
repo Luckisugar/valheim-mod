@@ -16,8 +16,6 @@ public static partial class ValheimMod
 
 	private static bool costLatched;
 
-	private static int directTick;
-
 	private static int tombTicks;
 
 	private static bool keepArmed;
@@ -34,8 +32,6 @@ public static partial class ValheimMod
 
 	private static readonly Dictionary<object, int> tierBase = new Dictionary<object, int>();
 
-	private static readonly Dictionary<int, float> stationRange = new Dictionary<int, float>();
-
 	private static void ApplyDirect()
 	{
 		ApplyMotion();
@@ -44,13 +40,6 @@ public static partial class ValheimMod
 		ApplySharedItems();
 		ApplySkills();
 		ApplyKeep();
-		directTick++;
-		if (directTick >= 20)
-		{
-			directTick = 0;
-			ApplyStations();
-			ApplyFuelBypass();
-		}
 		if (tombTicks > 0)
 		{
 			tombTicks--;
@@ -570,68 +559,6 @@ public static partial class ValheimMod
 			}
 			UnityEngine.Object.Destroy(component.gameObject);
 		}
-	}
-
-	private static void ApplyStations()
-	{
-		Type type = FindType("CraftingStation");
-		if (type == null)
-		{
-			return;
-		}
-		bool widen = master && ignoreStation;
-		UnityEngine.Object[] array = UnityEngine.Object.FindObjectsByType(type, (FindObjectsSortMode)0);
-		if (array == null)
-		{
-			return;
-		}
-		if (!widen && stationRange.Count == 0)
-		{
-			return;
-		}
-		for (int i = 0; i < array.Length; i++)
-		{
-			Component component = array[i] as Component;
-			if (component == null)
-			{
-				continue;
-			}
-			FieldInfo fieldInfo = Field(component.GetType(), "m_range");
-			if (fieldInfo == null || fieldInfo.FieldType != typeof(float))
-			{
-				continue;
-			}
-			int id = component.GetInstanceID();
-			if (widen)
-			{
-				if (!stationRange.ContainsKey(id))
-				{
-					stationRange[id] = (float)fieldInfo.GetValue(component);
-				}
-				fieldInfo.SetValue(component, 80f);
-			}
-			else
-			{
-				float prior;
-				if (stationRange.TryGetValue(id, out prior))
-				{
-					fieldInfo.SetValue(component, prior);
-				}
-			}
-		}
-		if (!widen)
-		{
-			stationRange.Clear();
-		}
-	}
-
-	private static void ApplyFuelBypass()
-	{
-		if (!master || !ignoreInteract)
-		{
-			return;
-		}
-		KeepFueled();
 	}
 
 	private static IList SkillList(object skills)

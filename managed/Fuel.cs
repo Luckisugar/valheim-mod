@@ -23,18 +23,6 @@ public static partial class ValheimMod
 		}
 	}
 
-	private static void KeepFueled()
-	{
-		try
-		{
-			FeedStations(true);
-		}
-		catch (Exception ex)
-		{
-			Log("fuel: " + ex.Message);
-		}
-	}
-
 	private static int FeedStations(bool fill)
 	{
 		if (player == null)

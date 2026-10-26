@@ -15,6 +15,29 @@ public static partial class ValheimMod
 {
 	private static readonly Dictionary<string, Type> typeCache = new Dictionary<string, Type>();
 
+	// Does not log or cache. EpicLoot is optional, so a miss must stay quiet.
+	private static Type Quiet(string name)
+	{
+		Assembly[] assemblies = AppDomain.CurrentDomain.GetAssemblies();
+		for (int i = 0; i < assemblies.Length; i++)
+		{
+			Type type = null;
+			try
+			{
+				type = assemblies[i].GetType(name, false);
+			}
+			catch
+			{
+				continue;
+			}
+			if (type != null)
+			{
+				return type;
+			}
+		}
+		return null;
+	}
+
 	private static Type FindType(string name)
 	{
 		Type cached;

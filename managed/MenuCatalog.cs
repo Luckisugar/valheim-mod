@@ -303,7 +303,7 @@ public static partial class ValheimMenu
 		((HorizontalOrVerticalLayoutGroup)column).childControlWidth = true;
 		((HorizontalOrVerticalLayoutGroup)column).childControlHeight = true;
 		((HorizontalOrVerticalLayoutGroup)column).childForceExpandWidth = true;
-		((HorizontalOrVerticalLayoutGroup)column).childForceExpandHeight = true;
+		((HorizontalOrVerticalLayoutGroup)column).childForceExpandHeight = false;
 		GameObject head = New("head", body.transform);
 		LayoutElement headBox = head.AddComponent<LayoutElement>();
 		headBox.flexibleHeight = 0f;

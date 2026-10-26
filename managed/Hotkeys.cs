@@ -317,6 +317,9 @@ public static partial class ValheimMod
 		case 55:
 			ValheimMenu.ToggleBases();
 			break;
+		case 56:
+			ValheimMenu.ToggleEnchants();
+			break;
 		}
 	}
 
@@ -326,7 +329,7 @@ public static partial class ValheimMod
 		{
 			return true;
 		}
-		return id == 55;
+		return id == 55 || id == 56;
 	}
 
 	private static void ReadHotkeys()

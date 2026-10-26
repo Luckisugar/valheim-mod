@@ -13,7 +13,7 @@ using UnityEngine;
 // Partial of ValheimMod. csc /langversion:5. Keep new syntax out of these files.
 public static partial class ValheimMod
 {
-	public const int HotkeyCount = 56;
+	public const int HotkeyCount = 57;
 
 	private static bool ready;
 
@@ -184,6 +184,7 @@ public static partial class ValheimMod
 			PatchGuard(harmony);
 			PatchCosts(harmony);
 			PatchSafe(harmony);
+			PatchAccess(harmony);
 			ready = true;
 			Log("valheim_mod ready. Insert opens the menu.");
 		}

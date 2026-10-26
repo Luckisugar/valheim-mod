@@ -151,7 +151,7 @@ public static partial class ValheimMenu
 		"Fill stomach", "Empty stomach", "Refresh player", "Max temporary stats", "Repair and refuel inventory", "Clear notifications", "Unlock all recipes", "Forget all recipes", "Spawn typed item", "Save base here",
 		"Teleport to last base", "Fuel nearby fires", "Repair nearby", "Open item list", "Show carried items",
 		"God mode (Safe)", "No carry limit (Safe)", "Fly (Safe)", "Instakill (Safe)", "Cap damage (Safe)", "Map reveal (Safe)", "Stamina cap (Safe)", "Health cap (Safe)", "Move speed (Safe)", "Teleport (Safe)",
-		"Open bases"
+		"Open bases", "Open enchants"
 	};
 
 	private static Text[] keyLabels;
@@ -280,13 +280,17 @@ public static partial class ValheimMenu
 		((HorizontalOrVerticalLayoutGroup)railLayout).childControlHeight = true;
 		((HorizontalOrVerticalLayoutGroup)railLayout).childForceExpandWidth = true;
 		((HorizontalOrVerticalLayoutGroup)railLayout).childForceExpandHeight = false;
-		tabImages = (Image[])(object)new Image[6];
-		tabLabels = (Text[])(object)new Text[6];
+		tabImages = (Image[])(object)new Image[7];
+		tabLabels = (Text[])(object)new Text[7];
 		MakeTab(rail.transform, "You", 0);
 		MakeTab(rail.transform, "Move", 1);
 		MakeTab(rail.transform, "Craft", 2);
 		MakeTab(rail.transform, "Items", 3);
 		MakeTab(rail.transform, "World", 4);
+		if (ValheimMod.EpicLootOn())
+		{
+			MakeTab(rail.transform, "Enchant", 6);
+		}
 		GameObject spacer = New("spacer", rail.transform);
 		LayoutElement spacerLayout = spacer.AddComponent<LayoutElement>();
 		spacerLayout.flexibleHeight = 1f;
@@ -302,7 +306,7 @@ public static partial class ValheimMenu
 		val13.AddComponent<RectMask2D>();
 		((Graphic)val13.AddComponent<Image>()).color = new Color(0f, 0f, 0f, 0.01f);
 		val12.viewport = val13.GetComponent<RectTransform>();
-		pages = (GameObject[])(object)new GameObject[6];
+		pages = (GameObject[])(object)new GameObject[7];
 		for (int num = 0; num < pages.Length; num++)
 		{
 			pages[num] = Content(val13.transform);
@@ -493,11 +497,11 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.freeBuild = value;
 		}, 17);
-		ToggleRow(pages[2].transform, "Free crafting", ValheimMod.freeCraft, "When you craft, the item spawner adds the recipe's materials, then the game spends them. Benches and forges still apply.", delegate(bool value)
+		ToggleRow(pages[2].transform, "Free crafting", ValheimMod.freeCraft, "When you craft, the item spawner adds the recipe's materials, then the game spends them. Benches and forges still apply. With EpicLoot, the enchanting table and the enchant window work without materials you do not have. Materials you already have are still used.", delegate(bool value)
 		{
 			ValheimMod.freeCraft = value;
 		}, 18);
-		ToggleRow(pages[2].transform, "Ignore bench and forge", ValheimMod.ignoreStation, "Craft without standing at the station.", delegate(bool value)
+		ToggleRow(pages[2].transform, "Ignore bench and forge", ValheimMod.ignoreStation, "Build and craft without a workbench, forge, or other station.", delegate(bool value)
 		{
 			ValheimMod.ignoreStation = value;
 		}, 19);
@@ -513,7 +517,7 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.tool = value;
 		}, 21);
-		ToggleRow(pages[2].transform, "Ignore interact restrictions", ValheimMod.ignoreInteract, "Spawns fuel with the item spawner and feeds fires and smelters within 12 meters.", delegate(bool value)
+		ToggleRow(pages[2].transform, "Ignore interact restrictions", ValheimMod.ignoreInteract, "Use doors, chests, and wards without the key or permission. Does not refuel fires.", delegate(bool value)
 		{
 			ValheimMod.ignoreInteract = value;
 		}, 22);
@@ -628,6 +632,10 @@ public static partial class ValheimMenu
 			ValheimMod.glideSafe = value;
 		}, 54);
 		ThemeRow(pages[5].transform);
+		if (ValheimMod.EpicLootOn())
+		{
+			BuildEnchantPage();
+		}
 		Header(pages[5].transform, "Menu");
 		MenuKeyRow(pages[5].transform);
 		Header(pageSettings.transform, "Tuning");
@@ -706,6 +714,10 @@ public static partial class ValheimMenu
 		Color val = (Color)((Accent.grayscale > 0.55f) ? new Color(0.1f, 0.08f, 0.06f, 1f) : Ink);
 		for (int j = 0; j < tabImages.Length; j++)
 		{
+			if ((UnityEngine.Object)(object)tabImages[j] == (UnityEngine.Object)null)
+			{
+				continue;
+			}
 			((Graphic)tabImages[j]).color = ((j == index) ? Accent : Row);
 			((Graphic)tabLabels[j]).color = ((j == index) ? val : Ink);
 		}
