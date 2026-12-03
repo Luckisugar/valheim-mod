@@ -23,6 +23,8 @@ public static partial class ValheimMod
 		}
 	}
 
+	private const float FuelRange = 64f;
+
 	private static int FeedStations(bool fill)
 	{
 		if (player == null)
@@ -35,62 +37,68 @@ public static partial class ValheimMod
 		}
 		Vector3 origin = PlayerPos();
 		List<Component> stations = new List<Component>();
-		List<object> prefabs = new List<object>();
-		List<string> names = new List<string>();
-		List<int> counts = new List<int>();
-		CollectFuel("Fireplace", origin, stations, prefabs, names, counts);
-		CollectFuel("Smelter", origin, stations, prefabs, names, counts);
+		CollectFuel("Fireplace", origin, stations);
+		CollectFuel("Smelter", origin, stations);
 		if (stations.Count == 0)
 		{
 			return 0;
 		}
 		object inventory = Call(player, "GetInventory");
-		if (!fill && !RoomFor(inventory, names, prefabs, counts))
-		{
-			Tell("Inventory full");
-			return -1;
-		}
+		Dictionary<string, int> before = SnapshotFuel(inventory, stations);
 		int num = 0;
-		for (int j = 0; j < stations.Count; j++)
+		bool blocked = false;
+		try
 		{
-			Component station = stations[j];
-			int guard = fill ? 30 : 1;
-			bool fed = false;
-			while (guard > 0 && !FuelFull(station))
+			for (int j = 0; j < stations.Count; j++)
 			{
-				guard--;
-				object drop = FuelDrop(station);
-				Component fuelPrefab = drop as Component;
-				if ((UnityEngine.Object)(object)fuelPrefab == (UnityEngine.Object)null)
+				Component station = stations[j];
+				int guard = fill ? 30 : 1;
+				bool fed = false;
+				while (guard > 0 && !FuelFull(station))
 				{
-					break;
-				}
-				float before = FuelAmount(station);
-				if (!SupplyStack(fuelPrefab.gameObject, 1))
-				{
-					if (!fill)
+					guard--;
+					object drop = FuelDrop(station);
+					Component fuelPrefab = drop as Component;
+					if ((UnityEngine.Object)(object)fuelPrefab == (UnityEngine.Object)null)
 					{
-						Tell("Inventory full");
+						break;
 					}
-					return -1;
+					float amount = FuelAmount(station);
+					if (!SupplyStack(fuelPrefab.gameObject, 1))
+					{
+						blocked = true;
+						break;
+					}
+					bool once = IsFireplace(station) ? FeedFire(station) : FeedSmelter(station);
+					if (!once)
+					{
+						break;
+					}
+					fed = true;
+					if (!fill || FuelAmount(station) <= amount)
+					{
+						break;
+					}
 				}
-				bool once = station.GetType().Name == "Smelter" ? FeedSmelter(station) : FeedFire(station);
-				if (!once)
+				if (fed)
 				{
-					break;
+					num++;
 				}
-				fed = true;
-				if (!fill || FuelAmount(station) <= before)
+				if (blocked)
 				{
 					break;
 				}
 			}
-			if (fed)
+			if (blocked && !fill)
 			{
-				num++;
+				Tell("Inventory full");
 			}
+			return num;
 		}
-		return num;
+		finally
+		{
+			RestoreFuel(inventory, before);
+		}
 	}
 
 	public static void RepairNearby()
@@ -152,7 +160,7 @@ public static partial class ValheimMod
 		return 0f;
 	}
 
-	private static void CollectFuel(string typeName, Vector3 origin, List<Component> stations, List<object> prefabs, List<string> names, List<int> counts)
+	private static void CollectFuel(string typeName, Vector3 origin, List<Component> stations)
 	{
 		Type type = FindType(typeName);
 		if (type == null)
@@ -171,7 +179,11 @@ public static partial class ValheimMod
 			{
 				continue;
 			}
-			if (Vector3.Distance(component.transform.position, origin) > 12f || FuelFull(component))
+			if (Vector3.Distance(component.transform.position, origin) > FuelRange || FuelFull(component))
+			{
+				continue;
+			}
+			if (!IsFireplace(component) && FieldValue(component, "m_fuelItem") == null)
 			{
 				continue;
 			}
@@ -181,19 +193,7 @@ public static partial class ValheimMod
 			{
 				continue;
 			}
-			string name = ((UnityEngine.Object)prefab.gameObject).name;
 			stations.Add(component);
-			int slot = names.IndexOf(name);
-			if (slot < 0)
-			{
-				names.Add(name);
-				prefabs.Add(prefab.gameObject);
-				counts.Add(1);
-			}
-			else
-			{
-				counts[slot] = counts[slot] + 1;
-			}
 		}
 	}
 
@@ -213,30 +213,6 @@ public static partial class ValheimMod
 		return FieldValue(list[0], "m_from");
 	}
 
-	private static bool RoomFor(object inventory, List<string> names, List<object> prefabs, List<int> counts)
-	{
-		if (inventory == null)
-		{
-			return false;
-		}
-		object slots = Call(inventory, "GetEmptySlots");
-		int empty = ((slots is int) ? ((int)slots) : 0);
-		int fresh = 0;
-		for (int i = 0; i < prefabs.Count; i++)
-		{
-			object can = Call(inventory, "CanAddItem", prefabs[i], counts[i]);
-			if (can is bool && !(bool)can)
-			{
-				return false;
-			}
-			if (FindCarriedPrefab(names[i]) == null)
-			{
-				fresh++;
-			}
-		}
-		return fresh <= empty;
-	}
-
 	private static void Tell(string text)
 	{
 		Note(text);
@@ -254,44 +230,156 @@ public static partial class ValheimMod
 		Call(player, "Message", kind, text);
 	}
 
+	// Interact on a lit fireplace toggles it and does not spend fuel. UseItem is the refill path.
 	private static bool FeedFire(Component fire)
 	{
-		object obj = Call(fire, "Interact", player, false, false);
+		object item = CarriedFuel(fire);
+		if (item == null)
+		{
+			return false;
+		}
+		object obj = Call(fire, "UseItem", player, item);
 		return obj is bool && (bool)obj;
 	}
 
 	private static bool FeedSmelter(Component smelter)
 	{
-		string name = "";
-		object drop = FuelDrop(smelter);
-		Component prefab = drop as Component;
-		if ((UnityEngine.Object)(object)prefab != (UnityEngine.Object)null)
-		{
-			name = ((UnityEngine.Object)prefab.gameObject).name;
-		}
-		object item = FindCarriedPrefab(name);
+		object item = CarriedFuel(smelter);
 		if (item == null)
 		{
 			return false;
 		}
-		string method = (FieldValue(smelter, "m_fuelItem") != null) ? "OnAddFuel" : "OnAddOre";
-		object obj = Call(smelter, method, player, item);
-		if (obj is bool)
+		object obj = Call(smelter, "OnAddFuel", null, player, item);
+		return obj is bool && (bool)obj;
+	}
+
+	private static object CarriedFuel(Component station)
+	{
+		object drop = FuelDrop(station);
+		Component prefab = drop as Component;
+		if ((UnityEngine.Object)(object)prefab == (UnityEngine.Object)null)
 		{
-			return (bool)obj;
+			return null;
 		}
-		object obj2 = Call(smelter, method, null, player, item);
-		return obj2 is bool && (bool)obj2;
+		return FindCarriedPrefab(((UnityEngine.Object)prefab.gameObject).name);
+	}
+
+	private static bool IsFireplace(Component piece)
+	{
+		Type type = FindType("Fireplace");
+		return type != null && piece != null && type.IsInstanceOfType(piece);
 	}
 
 	private static bool FuelFull(Component piece)
 	{
-		float max = GetFloat(piece, "m_maxFuel");
+		float max = FuelMax(piece);
 		if (max <= 0f)
 		{
-			return false;
+			return true;
 		}
-		return FuelAmount(piece) >= max - 0.01f;
+		float amount = FuelAmount(piece);
+		if (IsFireplace(piece))
+		{
+			if (FuelFlag(piece, "m_infiniteFuel", false) || !FuelFlag(piece, "m_canRefill", true))
+			{
+				return true;
+			}
+			return Mathf.CeilToInt(amount) >= max;
+		}
+		return amount > max - 1f;
+	}
+
+	private static float FuelMax(Component piece)
+	{
+		FieldInfo fieldInfo = Field(piece.GetType(), "m_maxFuel");
+		if (fieldInfo == null)
+		{
+			return 0f;
+		}
+		object value = fieldInfo.GetValue(piece);
+		if (value is float)
+		{
+			return (float)value;
+		}
+		if (value is int)
+		{
+			return (int)value;
+		}
+		return 0f;
+	}
+
+	private static bool FuelFlag(Component piece, string name, bool fallback)
+	{
+		FieldInfo fieldInfo = Field(piece.GetType(), name);
+		if (fieldInfo == null || fieldInfo.FieldType != typeof(bool))
+		{
+			return fallback;
+		}
+		return (bool)fieldInfo.GetValue(piece);
+	}
+
+	private static Dictionary<string, int> SnapshotFuel(object inventory, List<Component> stations)
+	{
+		Dictionary<string, int> before = new Dictionary<string, int>();
+		for (int i = 0; i < stations.Count; i++)
+		{
+			string name = SharedFuelName(FuelDrop(stations[i]));
+			if (name.Length == 0 || before.ContainsKey(name))
+			{
+				continue;
+			}
+			before[name] = CountFuel(inventory, name);
+		}
+		return before;
+	}
+
+	private static void RestoreFuel(object inventory, Dictionary<string, int> before)
+	{
+		if (inventory == null || before == null)
+		{
+			return;
+		}
+		foreach (KeyValuePair<string, int> pair in before)
+		{
+			if (pair.Value < 0)
+			{
+				continue;
+			}
+			int now = CountFuel(inventory, pair.Key);
+			if (now <= pair.Value)
+			{
+				continue;
+			}
+			int extra = now - pair.Value;
+			Call(inventory, "RemoveItem", pair.Key, extra, -1, false);
+			int left = CountFuel(inventory, pair.Key);
+			if (left > pair.Value)
+			{
+				Log("fuel leftover " + pair.Key + " x" + (left - pair.Value));
+			}
+			else
+			{
+				Log("fuel put back " + pair.Key + " x" + extra);
+			}
+		}
+	}
+
+	private static string SharedFuelName(object drop)
+	{
+		object data = FieldValue(drop, "m_itemData");
+		object shared = FieldValue(data, "m_shared");
+		object name = FieldValue(shared, "m_name");
+		return (name as string) ?? "";
+	}
+
+	private static int CountFuel(object inventory, string name)
+	{
+		object obj = Call(inventory, "CountItems", name, -1, false);
+		if (obj is int)
+		{
+			return (int)obj;
+		}
+		return -1;
 	}
 
 	private static float FuelAmount(Component piece)

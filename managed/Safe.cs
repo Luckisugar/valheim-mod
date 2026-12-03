@@ -638,7 +638,11 @@ public static partial class ValheimMod
 			}
 			try
 			{
-				HarmonyMethod postfix = new HarmonyMethod(typeof(ValheimMod), "ClampOutgoing");
+				HarmonyMethod postfix = HM("ClampOutgoing");
+				if (postfix == null)
+				{
+					continue;
+				}
 				postfix.priority = Priority.Last;
 				harmony.Patch(methodInfo, null, postfix);
 				Log("safe ModifyDamage");
@@ -667,8 +671,11 @@ public static partial class ValheimMod
 			}
 			try
 			{
-				HarmonyMethod prefix = new HarmonyMethod(typeof(ValheimMod), "BeforeDamage");
-				prefix.priority = 900;
+				HarmonyMethod prefix = HM("BeforeDamage");
+				if (prefix == null)
+				{
+					continue;
+				}
 				harmony.Patch(methodInfo, prefix);
 				num++;
 			}
@@ -697,7 +704,11 @@ public static partial class ValheimMod
 		}
 		try
 		{
-			HarmonyMethod postfix = new HarmonyMethod(typeof(ValheimMod), "AfterPhysics");
+			HarmonyMethod postfix = HM("AfterPhysics");
+			if (postfix == null)
+			{
+				return false;
+			}
 			postfix.priority = Priority.Last;
 			harmony.Patch(method, null, postfix);
 			Log("safe move " + typeName);

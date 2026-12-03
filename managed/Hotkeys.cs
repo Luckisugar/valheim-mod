@@ -33,6 +33,7 @@ public static partial class ValheimMod
 			keys[1] = 117;
 			keys[15] = 118;
 			keys[38] = 119;
+			keys[57] = 121;
 		}
 	}
 
@@ -134,6 +135,10 @@ public static partial class ValheimMod
 			return espAnimal;
 		case 28:
 			return espDrop;
+		case 58:
+			return stripPieces;
+		case 61:
+			return mapPlayers;
 		default:
 			return false;
 		}
@@ -257,6 +262,12 @@ public static partial class ValheimMod
 		case 28:
 			espDrop = value;
 			break;
+		case 61:
+			mapPlayers = value;
+			break;
+		case 58:
+			stripPieces = value;
+			break;
 		}
 		Log("hotkey " + id + (value ? " on" : " off"));
 		ValheimMenu.StatusHotkey(id, value);
@@ -320,6 +331,18 @@ public static partial class ValheimMod
 		case 56:
 			ValheimMenu.ToggleEnchants();
 			break;
+		case 57:
+			AskUnload();
+			break;
+		case 59:
+			OpenGhost();
+			break;
+		case 60:
+			OpenTrash();
+			break;
+		case 62:
+			ValheimMenu.TogglePath();
+			break;
 		}
 	}
 
@@ -329,7 +352,7 @@ public static partial class ValheimMod
 		{
 			return true;
 		}
-		return id == 55 || id == 56;
+		return id == 55 || id == 56 || id == 57 || id == 59 || id == 60 || id == 62;
 	}
 
 	private static void ReadHotkeys()

@@ -454,6 +454,7 @@ public static partial class ValheimMod
 			return;
 		}
 		bases[index].name = CleanBaseName(name);
+		RememberBases();
 		Note("base renamed " + bases[index].name);
 	}
 

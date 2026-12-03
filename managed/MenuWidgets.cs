@@ -231,7 +231,39 @@ public static partial class ValheimMenu
 		InputField val4 = val.AddComponent<InputField>();
 		val4.textComponent = val3;
 		val4.text = ((value == null) ? "" : value);
+		ArmInput(val4);
 		return val4;
+	}
+
+	// Right-click clears. While the field is focused, Player.TakeInput is forced off so WASD does not walk.
+	private static void ArmInput(InputField field)
+	{
+		if ((UnityEngine.Object)(object)field == (UnityEngine.Object)null)
+		{
+			return;
+		}
+		MenuTyping typing = ((Component)field).gameObject.AddComponent<MenuTyping>();
+		typing.field = field;
+	}
+
+	public static bool Typing()
+	{
+		EventSystem events = EventSystem.current;
+		if ((UnityEngine.Object)(object)events == (UnityEngine.Object)null)
+		{
+			return false;
+		}
+		GameObject selected = events.currentSelectedGameObject;
+		if ((UnityEngine.Object)(object)selected == (UnityEngine.Object)null)
+		{
+			return false;
+		}
+		MenuTyping typing = selected.GetComponent<MenuTyping>();
+		if ((UnityEngine.Object)(object)typing == (UnityEngine.Object)null || (UnityEngine.Object)(object)typing.field == (UnityEngine.Object)null)
+		{
+			return false;
+		}
+		return typing.field.isFocused;
 	}
 
 	private static void SliderRow(Transform parent, string caption, float value, float min, float max, string format, UnityAction<float> changed, string tip = null)
@@ -300,6 +332,7 @@ public static partial class ValheimMenu
 		{
 			readout.text = next.ToString(capturedFormat);
 			changed.Invoke(next);
+			Status(caption + "  " + next.ToString(capturedFormat));
 		});
 		Tip(val, tip);
 	}
@@ -325,6 +358,7 @@ public static partial class ValheimMenu
 		component.pivot = new Vector2(0f, 1f);
 		component.sizeDelta = new Vector2(width, height);
 		Image targetGraphic = Solid(val, Row);
+		Rim(targetGraphic);
 		Button val2 = val.AddComponent<Button>();
 		((Selectable)val2).targetGraphic = (Graphic)(object)targetGraphic;
 		Text val3 = TextOf(val.transform, text, 14, (FontStyle)1, Ink, (TextAnchor)4);
@@ -416,6 +450,8 @@ public static partial class ValheimMenu
 		PaintText(mutedTexts, Muted);
 		PaintText(accentTexts, Accent);
 		PaintPresets();
+		PaintRims();
+		PaintMarks();
 		if (tabImages != null)
 		{
 			Color val = (Color)((Accent.grayscale > 0.55f) ? new Color(0.1f, 0.08f, 0.06f, 1f) : Ink);
@@ -449,6 +485,101 @@ public static partial class ValheimMenu
 		}
 	}
 
+	private static void Rim(Image image)
+	{
+		if ((UnityEngine.Object)(object)image == (UnityEngine.Object)null)
+		{
+			return;
+		}
+		Outline line = image.gameObject.GetComponent<Outline>();
+		if ((UnityEngine.Object)(object)line == (UnityEngine.Object)null)
+		{
+			line = image.gameObject.AddComponent<Outline>();
+		}
+		line.effectDistance = new Vector2(1.2f, -1.2f);
+		line.effectColor = new Color(Accent.r, Accent.g, Accent.b, 0.95f);
+		line.enabled = outlineOn;
+		if (!outlines.Contains(line))
+		{
+			outlines.Add(line);
+		}
+	}
+
+	private static void PaintRims()
+	{
+		Color color = new Color(Accent.r, Accent.g, Accent.b, 0.95f);
+		for (int i = 0; i < outlines.Count; i++)
+		{
+			if ((UnityEngine.Object)(object)outlines[i] == (UnityEngine.Object)null)
+			{
+				continue;
+			}
+			outlines[i].effectColor = color;
+			outlines[i].enabled = outlineOn;
+		}
+	}
+
+	private static void SetOutline(bool value)
+	{
+		outlineOn = value;
+		PaintRims();
+		Status(value ? "button outlines on" : "button outlines off");
+	}
+
+	private static void SetMarks(bool value)
+	{
+		marksOn = value;
+		PaintMarks();
+		Status(value ? "tab marks on" : "tab marks off");
+	}
+
+	private static void PaintMarks()
+	{
+		if (tabMarks == null)
+		{
+			return;
+		}
+		for (int i = 0; i < tabMarks.Length; i++)
+		{
+			if ((UnityEngine.Object)(object)tabMarks[i] == (UnityEngine.Object)null)
+			{
+				continue;
+			}
+			tabMarks[i].text = marksOn ? MarkFor(i) : "";
+			if (tabLabels != null && i < tabLabels.Length && (UnityEngine.Object)(object)tabLabels[i] != (UnityEngine.Object)null)
+			{
+				((Graphic)tabLabels[i]).rectTransform.offsetMin = new Vector2(marksOn ? 28f : 12f, 0f);
+			}
+		}
+	}
+
+	private static string MarkFor(int index)
+	{
+		switch (index)
+		{
+		case 0:
+			return "\u2665";
+		case 1:
+			return "\u2192";
+		case 2:
+			return "\u2692";
+		case 3:
+			return "\u25A0";
+		case 4:
+			return "\u25C9";
+		case 5:
+			return "\u2699";
+		case 6:
+			return "\u2605";
+		case 7:
+			return "\u2726";
+		case 8:
+			return "\u260E";
+		default:
+			return "";
+		}
+	}
+
 	private static void EnsureFont()
 	{
 		if ((UnityEngine.Object)(object)font != (UnityEngine.Object)null)
@@ -458,6 +589,7 @@ public static partial class ValheimMenu
 		try
 		{
 			font = Font.CreateDynamicFontFromOSFont("Segoe UI", 16);
+			markFont = Font.CreateDynamicFontFromOSFont("Segoe UI Symbol", 16);
 		}
 		catch
 		{
@@ -501,5 +633,25 @@ public static partial class ValheimMenu
 		val.transform.SetParent(parent, false);
 		val.AddComponent<RectTransform>();
 		return val;
+	}
+}
+
+public class MenuTyping : MonoBehaviour, IPointerClickHandler
+{
+	public InputField field;
+
+	public void OnPointerClick(PointerEventData data)
+	{
+		if (data == null || data.button != PointerEventData.InputButton.Right)
+		{
+			return;
+		}
+		if ((UnityEngine.Object)(object)field == (UnityEngine.Object)null)
+		{
+			return;
+		}
+		field.text = "";
+		field.caretPosition = 0;
+		field.ActivateInputField();
 	}
 }

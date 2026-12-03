@@ -498,7 +498,7 @@ public static partial class ValheimMenu
 		box.preferredHeight = 36f;
 		Text name = TextOf(row.transform, title, 14, (FontStyle)0, Ink, (TextAnchor)3);
 		((Graphic)name).rectTransform.offsetMin = new Vector2(10f, 0f);
-		((Graphic)name).rectTransform.offsetMax = new Vector2(-168f, 0f);
+		((Graphic)name).rectTransform.offsetMax = new Vector2(-180f, 0f);
 		if (left != null && left.Length > 0 && leftClick != null)
 		{
 			PinButton(row.transform, left, 76f, 84f, leftTip, leftClick);
@@ -535,6 +535,34 @@ public static partial class ValheimMenu
 		for (int num = parent.childCount - 1; num >= 0; num--)
 		{
 			UnityEngine.Object.DestroyImmediate((UnityEngine.Object)(object)((Component)parent.GetChild(num)).gameObject);
+		}
+	}
+
+	// Drops rows under a search box and leaves the box itself in place, so the caret stays.
+	private static void ClearTail(Transform parent, Transform keep)
+	{
+		if ((UnityEngine.Object)(object)parent == (UnityEngine.Object)null || (UnityEngine.Object)(object)keep == (UnityEngine.Object)null)
+		{
+			return;
+		}
+		List<GameObject> drop = new List<GameObject>();
+		bool seen = false;
+		for (int i = 0; i < parent.childCount; i++)
+		{
+			Transform child = parent.GetChild(i);
+			if (!seen)
+			{
+				if (child == keep)
+				{
+					seen = true;
+				}
+				continue;
+			}
+			drop.Add(((Component)child).gameObject);
+		}
+		for (int j = 0; j < drop.Count; j++)
+		{
+			UnityEngine.Object.DestroyImmediate((UnityEngine.Object)(object)drop[j]);
 		}
 	}
 }

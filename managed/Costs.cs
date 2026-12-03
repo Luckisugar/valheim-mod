@@ -27,7 +27,12 @@ public static partial class ValheimMod
 		{
 			if (methodInfo.Name == "DoCrafting" && methodInfo.GetParameters().Length == 1)
 			{
-				harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), "BeginCraft"), new HarmonyMethod(typeof(ValheimMod), "EndCraft"));
+				HarmonyMethod begin = HM("BeginCraft");
+				HarmonyMethod end = HM("EndCraft");
+				if (begin != null && end != null)
+				{
+					harmony.Patch(methodInfo, begin, end);
+				}
 				Log("patch DoCrafting");
 			}
 		}

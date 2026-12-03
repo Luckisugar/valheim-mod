@@ -179,7 +179,12 @@ public static partial class ValheimMod
 		{
 			Process currentProcess = Process.GetCurrentProcess();
 			string directoryName = Path.GetDirectoryName(currentProcess.MainModule.FileName);
-			File.AppendAllText(Path.Combine(directoryName, "valheim-mod.log"), DateTime.Now.ToString("HH:mm:ss ") + text + "\r\n");
+			string path = Path.Combine(directoryName, "valheim-mod.log");
+			byte[] bytes = Encoding.UTF8.GetBytes(DateTime.Now.ToString("HH:mm:ss ") + text + "\r\n");
+			using (FileStream stream = new FileStream(path, FileMode.Append, FileAccess.Write, FileShare.ReadWrite))
+			{
+				stream.Write(bytes, 0, bytes.Length);
+			}
 		}
 		catch
 		{

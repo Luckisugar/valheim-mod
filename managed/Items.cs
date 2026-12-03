@@ -376,6 +376,14 @@ public static partial class ValheimMod
 		FillStomach();
 	}
 
+	private static List<FoodOption> eatQueue;
+
+	private static int eatIndex;
+
+	private static float eatClock;
+
+	private static readonly StringBuilder eatBuilt = new StringBuilder();
+
 	public static void FillStomach()
 	{
 		try
@@ -405,31 +413,51 @@ public static partial class ValheimMod
 				chosen.Add(extra);
 			}
 			ClearFoods();
-			StringBuilder built = new StringBuilder();
-			int ate = 0;
-			for (int i = 0; i < chosen.Count; i++)
-			{
-				if (!EatPrefab(chosen[i].prefab, chosen[i].prefabName))
-				{
-					continue;
-				}
-				if (ate > 0)
-				{
-					built.Append(", ");
-				}
-				built.Append(chosen[i].label);
-				ate++;
-			}
-			if (ate == 0)
-			{
-				Note("eat failed, could not add food");
-				return;
-			}
-			Note("stomach filled: " + built.ToString());
+			eatQueue = chosen;
+			eatIndex = 0;
+			eatClock = 0.35f;
+			eatBuilt.Length = 0;
+			Note("stomach emptied");
 		}
 		catch (Exception ex)
 		{
 			Note("eat: " + ex.Message);
+		}
+	}
+
+	public static void PumpFood()
+	{
+		if (eatQueue == null || eatIndex >= eatQueue.Count || player == null)
+		{
+			return;
+		}
+		eatClock -= 0.05f;
+		if (eatClock > 0f)
+		{
+			return;
+		}
+		FoodOption food = eatQueue[eatIndex];
+		eatIndex++;
+		eatClock = 0.35f;
+		if (EatPrefab(food.prefab, food.prefabName))
+		{
+			if (eatBuilt.Length > 0)
+			{
+				eatBuilt.Append(", ");
+			}
+			eatBuilt.Append(food.label);
+		}
+		if (eatIndex >= eatQueue.Count)
+		{
+			if (eatBuilt.Length == 0)
+			{
+				Note("eat failed, could not add food");
+			}
+			else
+			{
+				Note("stomach filled: " + eatBuilt.ToString());
+			}
+			eatQueue = null;
 		}
 	}
 
@@ -608,6 +636,10 @@ public static partial class ValheimMod
 				continue;
 			}
 			UnityEngine.Object prefabObject = item as UnityEngine.Object;
+			if (prefabObject != (UnityEngine.Object)null && RawFood(prefabObject.name))
+			{
+				continue;
+			}
 			if (prefabObject == (UnityEngine.Object)null)
 			{
 				continue;
@@ -643,6 +675,82 @@ public static partial class ValheimMod
 			list.Add(option);
 		}
 		return list;
+	}
+
+	private static readonly HashSet<string> rawFood = new HashSet<string>();
+
+	private static bool rawFoodReady;
+
+	private static bool RawFood(string prefabName)
+	{
+		if (prefabName == null)
+		{
+			return false;
+		}
+		string lower = prefabName.ToLowerInvariant();
+		if (lower.Contains("dough") || lower.Contains("batter") || lower.Contains("uncooked"))
+		{
+			return true;
+		}
+		EnsureRawFood();
+		return rawFood.Contains(prefabName);
+	}
+
+	private static void EnsureRawFood()
+	{
+		if (rawFoodReady)
+		{
+			return;
+		}
+		Type sceneType = FindType("ZNetScene");
+		object scene = (sceneType == null) ? null : StaticField(sceneType, "instance");
+		object prefabs = (scene == null) ? null : FieldGet(scene, "m_namedPrefabs");
+		IDictionary table = prefabs as IDictionary;
+		if (table == null)
+		{
+			return;
+		}
+		rawFoodReady = true;
+		Type station = FindType("CookingStation");
+		if (station == null)
+		{
+			return;
+		}
+		foreach (object prefab in table.Values)
+		{
+			if (prefab == null)
+			{
+				continue;
+			}
+			object cook = Call(prefab, "GetComponent", station);
+			IList conversion = (cook == null) ? null : (FieldGet(cook, "m_conversion") as IList);
+			if (conversion == null)
+			{
+				continue;
+			}
+			for (int i = 0; i < conversion.Count; i++)
+			{
+				object from = FieldGet(conversion[i], "m_from");
+				Component cooked = from as Component;
+				string foodName = null;
+				if (cooked != null)
+				{
+					foodName = cooked.gameObject.name;
+				}
+				else
+				{
+					UnityEngine.Object drop = from as UnityEngine.Object;
+					if (drop != (UnityEngine.Object)null)
+					{
+						foodName = drop.name;
+					}
+				}
+				if (foodName != null && foodName.Length > 0)
+				{
+					rawFood.Add(foodName);
+				}
+			}
+		}
 	}
 
 	private static float FoodStat(object share, string name)

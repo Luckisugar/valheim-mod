@@ -494,6 +494,15 @@ public static partial class ValheimMenu
 			return;
 		}
 		Header(baseRows, where);
+		InputField newName = Field(baseRows, "New base name", ValheimMod.baseName);
+		((UnityEvent<string>)(object)newName.onEndEdit).AddListener((UnityAction<string>)delegate(string value)
+		{
+			ValheimMod.baseName = value;
+		});
+		Action(baseRows, "New base here", "Stores where you are standing under the name above.", (UnityAction)delegate
+		{
+			ValheimMod.SaveBase();
+		}, 39);
 		if (ValheimMod.bases.Count == 0)
 		{
 			Header(baseRows, "No bases saved on this server.");
@@ -530,12 +539,15 @@ public static partial class ValheimMenu
 			fieldRect.pivot = new Vector2(0.5f, 0.5f);
 			fieldRect.offsetMin = new Vector2(38f, -14f);
 			fieldRect.offsetMax = new Vector2(-158f, 14f);
+			Image fieldBg = fieldGo.AddComponent<Image>();
+			((Graphic)fieldBg).color = new Color(0.1f, 0.11f, 0.13f, 1f);
 			Text fieldText = TextOf(fieldGo.transform, spot.name, 15, (FontStyle)0, Ink, (TextAnchor)3);
 			((Graphic)fieldText).rectTransform.offsetMin = new Vector2(8f, 0f);
 			((Graphic)fieldText).rectTransform.offsetMax = new Vector2(-8f, 0f);
 			InputField field = fieldGo.AddComponent<InputField>();
 			field.textComponent = fieldText;
 			field.text = spot.name;
+			ArmInput(field);
 			((UnityEvent<string>)(object)field.onEndEdit).AddListener((UnityAction<string>)delegate(string value)
 			{
 				ValheimMod.RenameBase(index, value);

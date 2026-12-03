@@ -29,6 +29,7 @@ using assembly_get_image_fn = MonoImage* (*)(MonoAssembly*);
 using class_from_name_fn = MonoClass* (*)(MonoImage*, const char*, const char*);
 using method_from_name_fn = MonoMethod* (*)(MonoClass*, const char*, int);
 using runtime_invoke_fn = MonoObject* (*)(MonoMethod*, void*, void**, MonoObject**);
+using object_unbox_fn = void* (*)(MonoObject*);
 using object_get_class_fn = MonoClass* (*)(MonoObject*);
 using class_get_name_fn = const char* (*)(MonoClass*);
 
@@ -43,10 +44,12 @@ assembly_get_image_fn mono_assembly_get_image = nullptr;
 class_from_name_fn mono_class_from_name = nullptr;
 method_from_name_fn mono_class_get_method_from_name = nullptr;
 runtime_invoke_fn mono_runtime_invoke = nullptr;
+object_unbox_fn mono_object_unbox = nullptr;
 object_get_class_fn mono_object_get_class = nullptr;
 class_get_name_fn mono_class_get_name = nullptr;
 MonoMethod* g_tick = nullptr;
 bool g_ready = false;
+bool g_unloading = false;
 
 std::string WideToUtf8(const std::wstring& text) {
 	if (text.empty()) {
@@ -91,6 +94,7 @@ bool ResolveMono(HMODULE mono) {
 		&& load(mono_class_from_name, "mono_class_from_name")
 		&& load(mono_class_get_method_from_name, "mono_class_get_method_from_name")
 		&& load(mono_runtime_invoke, "mono_runtime_invoke")
+		&& load(mono_object_unbox, "mono_object_unbox")
 		&& load(mono_object_get_class, "mono_object_get_class")
 		&& load(mono_class_get_name, "mono_class_get_name");
 }
@@ -114,9 +118,50 @@ bool Invoke(MonoMethod* method) {
 	return true;
 }
 
-// Harmony and the menu are ILRepack'd into one image and stored as
-// g_mod_bytes. need_copy is 0. status has to come back 0 or the image
-// is garbage and Tick must not run.
+// Tick returns 1 after features are off and Harmony is unpatched.
+// The box is a 4-byte int. Do not free the DLL on anything else.
+int InvokeCode(MonoMethod* method) {
+	MonoObject* exc = nullptr;
+	MonoObject* result = mono_runtime_invoke(method, nullptr, nullptr, &exc);
+	if (exc) {
+		LogException(exc);
+		return 0;
+	}
+	if (!result || !mono_object_unbox) {
+		return 0;
+	}
+	return *reinterpret_cast<int*>(mono_object_unbox(result));
+}
+
+DWORD WINAPI UnloadThread(LPVOID) {
+	Sleep(200);
+	log_line("freeing valheim_mod");
+	FreeLibraryAndExitThread(g_self, 0);
+	return 0;
+}
+
+void ArmUnload() {
+	if (g_unloading) {
+		return;
+	}
+	g_unloading = true;
+	g_tick = nullptr;
+	if (g_timer && g_window) {
+		KillTimer(g_window, g_timer);
+		g_timer = 0;
+	}
+	HANDLE thread = CreateThread(nullptr, 0, UnloadThread, nullptr, 0, nullptr);
+	if (thread) {
+		CloseHandle(thread);
+		log_line("unload armed");
+		return;
+	}
+	log_line("unload thread failed");
+}
+
+// The menu assembly is stored as g_mod_bytes. HarmonyX stays the copy
+// BepInEx already loaded. need_copy is 0. status has to come back 0 or
+// the image is garbage and Tick must not run.
 bool BootManaged() {
 	HMODULE mono = GetModuleHandleA("mono-2.0-bdwgc.dll");
 	if (!mono) {
@@ -180,7 +225,9 @@ void CALLBACK TimerProc(HWND, UINT, UINT_PTR, DWORD) {
 		}
 	}
 	if (g_tick) {
-		Invoke(g_tick);
+		if (InvokeCode(g_tick) != 0) {
+			ArmUnload();
+		}
 	}
 }
 

@@ -137,19 +137,26 @@ public static partial class ValheimMod
 		{
 			return;
 		}
-		object value = field.GetValue(obj);
-		if (value != null)
+		bool forward = BoolField(obj, "m_forwardPressed");
+		bool back = BoolField(obj, "m_backwardPressed");
+		if (!forward && !back)
 		{
-			PropertyInfo property = value.GetType().GetProperty("velocity");
-			Vector3 val = (Vector3)property.GetValue(value, null);
-			if (val.magnitude < 18f)
-			{
-				PropertyInfo property2 = obj.GetType().GetProperty("transform");
-				object value2 = property2.GetValue(obj, null);
-				Vector3 val2 = (Vector3)value2.GetType().GetProperty("forward").GetValue(value2, null);
-				property.SetValue(value, val2 * 22f, null);
-			}
+			return;
 		}
+		object value = field.GetValue(obj);
+		if (value == null)
+		{
+			return;
+		}
+		PropertyInfo property = value.GetType().GetProperty("velocity");
+		PropertyInfo property2 = obj.GetType().GetProperty("transform");
+		object value2 = property2.GetValue(obj, null);
+		Vector3 val2 = (Vector3)value2.GetType().GetProperty("forward").GetValue(value2, null);
+		if (back && !forward)
+		{
+			val2 = -val2;
+		}
+		property.SetValue(value, val2 * 22f, null);
 	}
 
 	private static void ApplySkillCooldown()

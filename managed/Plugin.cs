@@ -13,9 +13,17 @@ using UnityEngine;
 // Partial of ValheimMod. csc /langversion:5. Keep new syntax out of these files.
 public static partial class ValheimMod
 {
-	public const int HotkeyCount = 57;
+	public const int HotkeyCount = 63;
 
 	private static bool ready;
+
+	private static bool unloadAsked;
+
+	private static bool shutdownDone;
+
+	public static int unload;
+
+	private static Harmony harmony;
 
 	public static bool master;
 
@@ -91,6 +99,14 @@ public static partial class ValheimMod
 
 	public static float extraStamina;
 
+	public static float extraHealth;
+
+	public static float extraEitr;
+
+	public static float eitrRegen = 1f;
+
+	public static bool mapPlayers;
+
 	public static float healthRegen;
 
 	public static float pickupRange = 2f;
@@ -106,6 +122,8 @@ public static partial class ValheimMod
 	public static bool espAnimal;
 
 	public static bool espDrop;
+
+	public static bool stripPieces;
 
 	public class BaseSpot
 	{
@@ -179,14 +197,17 @@ public static partial class ValheimMod
 		try
 		{
 			LoadConfig();
-			Harmony harmony = new Harmony("valheim.mod");
+			if (!BindHarmony())
+			{
+				return;
+			}
 			playerType = FindType("Player");
 			PatchGuard(harmony);
 			PatchCosts(harmony);
 			PatchSafe(harmony);
 			PatchAccess(harmony);
 			ready = true;
-			Log("valheim_mod ready. Insert opens the menu.");
+			Log("valheim_mod ready. Insert opens the menu. F10 unloads it.");
 		}
 		catch (Exception ex)
 		{
@@ -194,17 +215,232 @@ public static partial class ValheimMod
 		}
 	}
 
-	public static void Tick()
+	// The pack already loaded HarmonyX. A second copy detours the same methods and drops their patches.
+	private static bool BindHarmony()
+	{
+		Assembly assembly = typeof(Harmony).Assembly;
+		AssemblyName assemblyName = assembly.GetName();
+		Version version = assemblyName.Version;
+		string where = assembly.Location;
+		if (where == null || where.Length == 0)
+		{
+			where = assemblyName.Name;
+		}
+		Log("harmony " + version + " " + where);
+		if (version == null || version.Major < 2 || (version.Major == 2 && version.Minor < 9))
+		{
+			Log("harmony is not HarmonyX 2.9. patches skipped");
+			return false;
+		}
+		harmony = new Harmony("valheim.mod");
+		return true;
+	}
+
+	// HarmonyX 2.9 has no HarmonyMethod(Type, string). Look the callback up ourselves.
+	public static HarmonyMethod HM(string name)
+	{
+		if (name == null || name.Length == 0)
+		{
+			return null;
+		}
+		MethodInfo[] methods = typeof(ValheimMod).GetMethods(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+		MethodInfo found = null;
+		for (int i = 0; i < methods.Length; i++)
+		{
+			if (methods[i].Name != name)
+			{
+				continue;
+			}
+			if (found != null)
+			{
+				Log("harmony method " + name + " is overloaded");
+				return null;
+			}
+			found = methods[i];
+		}
+		if (found == null)
+		{
+			Log("harmony method missing " + name);
+			return null;
+		}
+		return new HarmonyMethod(found);
+	}
+
+	public static void AskUnload()
+	{
+		if (!shutdownDone)
+		{
+			unloadAsked = true;
+			Log("unload asked");
+		}
+	}
+
+	// Unload all features and reset all flags to default values.
+	// pls dont mess with this
+	private static void DeactivateFeatures()
+	{
+		master = false;
+		god = false;
+		godSafe = false;
+		stamina = false;
+		food = false;
+		noFall = false;
+		carry = false;
+		carrySafe = false;
+		zeroWeight = false;
+		keep = false;
+		pickup = false;
+		freeBuild = false;
+		eitr = false;
+		debuff = false;
+		silent = false;
+		tool = false;
+		hud = false;
+		map = false;
+		mapSafe = false;
+		mapDone = true;
+		mapSafeDone = true;
+		fly = false;
+		flySafe = false;
+		gliding = false;
+		freeCraft = false;
+		ignoreStation = false;
+		lessBuild = false;
+		instakill = false;
+		instakillSafe = false;
+		capDamage = false;
+		infiniteJump = false;
+		fastBoat = false;
+		unbreakable = false;
+		ignoreInteract = false;
+		noSkillCd = false;
+		espEnemy = false;
+		espPlayer = false;
+		espAnimal = false;
+		espDrop = false;
+		mapPlayers = false;
+		stripPieces = false;
+		staminaSafe = false;
+		healthSafe = false;
+		speedSafe = false;
+		glideSafe = false;
+		speed = 1f;
+		skillMul = 1f;
+		damageMul = 1f;
+		damageRecv = 1f;
+		reach = 8f;
+		jumpPower = 1f;
+		staminaRegen = 1f;
+		staminaDrain = 1f;
+		extraStamina = 0f;
+		extraHealth = 0f;
+		extraEitr = 0f;
+		eitrRegen = 1f;
+		healthRegen = 0f;
+		itemWeight = 100f;
+	}
+
+	private static void RestorePlayer()
+	{
+		player = StaticField(playerType, "m_localPlayer");
+		if (player == null)
+		{
+			return;
+		}
+		ReleaseBody();
+		ApplyDirect();
+		ApplyCarry();
+		ApplyBuildReach();
+		ApplyJump();
+		ApplyRegen();
+		ScrubFlags();
+		FitFoodCaps();
+		if (pickupLatched)
+		{
+			SetBool(player, "m_enableAutoPickup", false);
+			pickupLatched = false;
+		}
+		SetBool(player, "m_debugFly", false);
+		SetBool(player, "m_flying", false);
+		SetBool(player, "m_godMode", false);
+		SetBool(player, "m_noPlacementCost", false);
+		godLatched = false;
+	}
+
+	private static void Shutdown()
+	{
+		if (shutdownDone)
+		{
+			return;
+		}
+		shutdownDone = true;
+		ready = false;
+		unloadAsked = false;
+		try
+		{
+			SaveChests();
+		}
+		catch (Exception exSave)
+		{
+			Log("unload chests: " + exSave.Message);
+		}
+		bool patchesOff = false;
+		try
+		{
+			DeactivateFeatures();
+			RestorePlayer();
+		}
+		catch (Exception ex)
+		{
+			Log("unload restore: " + ex.Message);
+		}
+		try
+		{
+			ValheimMenu.DestroyUi();
+		}
+		catch (Exception ex2)
+		{
+			Log("unload ui: " + ex2.Message);
+		}
+		try
+		{
+			if (harmony != null)
+			{
+				harmony.UnpatchSelf();
+			}
+			patchesOff = true;
+			Log("patches removed");
+		}
+		catch (Exception ex3)
+		{
+			Log("unload patches: " + ex3);
+		}
+		if (!patchesOff)
+		{
+			Log("unload aborted, dll stays loaded");
+			return;
+		}
+		unload = 1;
+		Log("dll unload armed");
+	}
+
+	public static int Tick()
 	{
 		if (!ready)
 		{
-			return;
+			return unload;
 		}
 		try
 		{
 			ReadHotkeys();
+			if (unloadAsked)
+			{
+				Shutdown();
+				return unload;
+			}
 			player = StaticField(playerType, "m_localPlayer");
 			SyncServerBases();
+			WatchChests();
 			if (player != null)
 			{
 				ScrubCheatItems();
@@ -214,9 +450,13 @@ public static partial class ValheimMod
 				ScrubFlags();
 			}
 			UpdateEsp();
+			StripNullPieces();
+			PumpFood();
+			ValheimMenu.PumpServer();
+			MaybeSave();
 			if (player == null || !master)
 			{
-				return;
+				return 0;
 			}
 			if (eitr)
 			{
@@ -285,12 +525,12 @@ public static partial class ValheimMod
 			{
 				ClearDebuffs();
 			}
-			MaybeSave();
 		}
 		catch (Exception ex)
 		{
 			Log("tick: " + ex.Message);
 		}
+		return 0;
 	}
 
 }

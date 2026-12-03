@@ -43,6 +43,138 @@ public static partial class ValheimMod
 			return;
 		}
 		Hook(harmony, Quiet("EpicLoot_UnityLib.EnchantingTableUIPanelBase"), "LocalPlayerCanAffordCost", "FreeEnchantCost", null, null);
+		PatchEnchantPay(harmony);
+	}
+
+	private static int enchantPay;
+
+	private static void PatchEnchantPay(Harmony harmony)
+	{
+		Type root = Quiet("EpicLoot.EpicLoot");
+		if (root == null)
+		{
+			return;
+		}
+		Type[] types;
+		try
+		{
+			types = root.Assembly.GetTypes();
+		}
+		catch (ReflectionTypeLoadException ex)
+		{
+			types = ex.Types;
+		}
+		if (types == null)
+		{
+			return;
+		}
+		int num = 0;
+		for (int i = 0; i < types.Length; i++)
+		{
+			Type type = types[i];
+			if (type == null)
+			{
+				continue;
+			}
+			MethodInfo[] methods = type.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+			for (int j = 0; j < methods.Length; j++)
+			{
+				string methodName = methods[j].Name;
+				if (methodName != "DoMainAction" && methodName != "TryPayCost")
+				{
+					continue;
+				}
+				try
+				{
+					HarmonyMethod beginPay = HM("BeginEnchantPay");
+					HarmonyMethod endPay = HM("EndEnchantPay");
+					if (beginPay != null && endPay != null)
+					{
+						harmony.Patch(methods[j], beginPay, null, null, endPay, null);
+					}
+					num++;
+				}
+				catch (Exception ex)
+				{
+					Log("enchant pay patch: " + ex.Message);
+				}
+			}
+		}
+		Type manage = Quiet("EpicLoot.InventoryManagement");
+		if (manage != null)
+		{
+			MethodInfo[] pay = manage.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+			for (int k = 0; k < pay.Length; k++)
+			{
+				if (pay[k].Name != "RemoveItem")
+				{
+					continue;
+				}
+				ParameterInfo[] parameters = pay[k].GetParameters();
+				if (parameters.Length < 2 || parameters[0].ParameterType != typeof(string))
+				{
+					continue;
+				}
+				HarmonyMethod supplyPay = HM("SupplyEnchantItem");
+				if (supplyPay != null)
+				{
+					harmony.Patch(pay[k], supplyPay);
+				}
+				Log("patch enchant RemoveItem");
+			}
+		}
+		Log("patch enchant pay x" + num);
+	}
+
+	public static void BeginEnchantPay()
+	{
+		enchantPay++;
+	}
+
+	public static void EndEnchantPay()
+	{
+		if (enchantPay > 0)
+		{
+			enchantPay--;
+		}
+	}
+
+	public static void SupplyEnchantItem(string __0, int __1)
+	{
+		try
+		{
+			if (enchantPay <= 0 || !master || !freeCraft || player == null)
+			{
+				return;
+			}
+			if (__0 == null || __0.Length == 0 || __1 <= 0)
+			{
+				return;
+			}
+			object db = Instance("ObjectDB");
+			object prefab = (db == null) ? null : Call(db, "GetItemPrefab", __0);
+			if (prefab == null)
+			{
+				return;
+			}
+			object drop = Call(prefab, "GetComponent", FindType("ItemDrop"));
+			object inventory = Call(player, "GetInventory");
+			string token = ResourceName(drop);
+			int have = 0;
+			if (token != null && token.Length > 0)
+			{
+				have = CountResource(inventory, token, drop);
+			}
+			int missing = __1 - have;
+			if (missing > 0)
+			{
+				SupplyStack(prefab, missing);
+			}
+		}
+		catch (Exception ex)
+		{
+			Log("enchant supply: " + ex.Message);
+		}
 	}
 
 	public static bool FreeEnchantCost(ref bool __result)

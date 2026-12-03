@@ -26,10 +26,22 @@ public static partial class ValheimMod
 			Hook(harmony, stations, "FindClosestStationInRange", null, "AnyStation", null);
 			Hook(harmony, FindType("StationExtension"), "FindClosestStationInRange", null, "AnyExtension", null);
 			Hook(harmony, FindType("Hud"), "SetupPieceInfo", "HideCheckedPiece", null, "RestoreStation");
+			Hook(harmony, FindType("Hud"), "Update", "SteadyBars", null, null);
 			Hook(harmony, FindType("Door"), "HaveKey", null, "AllowKey", null);
 			Hook(harmony, FindType("Container"), "CheckAccess", null, "AllowAccess", null);
+			Hook(harmony, FindType("Container"), "Awake", "ChestAwake", null, null);
+			Hook(harmony, FindType("Container"), "IsOwner", "ChestIsOwner", null, null);
+			Hook(harmony, FindType("Container"), "SetInUse", "ChestSkipUse", null, null);
+			Hook(harmony, FindType("InventoryGui"), "UpdateContainer", "ParkChests", "FitChestGrid", null);
+			Hook(harmony, FindType("InventoryGui"), "Hide", null, "WatchChests", null);
+			Hook(harmony, FindType("InventoryGui"), "CloseContainer", null, "WatchChests", null);
 			Hook(harmony, FindType("PrivateArea"), "CheckAccess", null, "AllowAccess", null);
+			if (!PatchTakeInput(harmony, playerType))
+			{
+				PatchTakeInput(harmony, FindType("Character"));
+			}
 			PatchEnchant(harmony);
+			PatchPov(harmony);
 		}
 		catch (Exception ex)
 		{
@@ -52,16 +64,16 @@ public static partial class ValheimMod
 			{
 				continue;
 			}
-			HarmonyMethod pre = (prefix == null) ? null : new HarmonyMethod(typeof(ValheimMod), prefix);
-			if (pre != null)
+			HarmonyMethod pre = (prefix == null) ? null : HM(prefix);
+			HarmonyMethod post = (postfix == null) ? null : HM(postfix);
+			HarmonyMethod final = (finalizer == null) ? null : HM(finalizer);
+			if ((prefix != null && pre == null) || (postfix != null && post == null) || (finalizer != null && final == null))
 			{
-				pre.priority = 800;
+				continue;
 			}
-			HarmonyMethod post = (postfix == null) ? null : new HarmonyMethod(typeof(ValheimMod), postfix);
-			HarmonyMethod final = (finalizer == null) ? null : new HarmonyMethod(typeof(ValheimMod), finalizer);
 			try
 			{
-				harmony.Patch(methods[i], pre, post, null, final);
+				harmony.Patch(methods[i], pre, post, null, final, null);
 				num++;
 			}
 			catch (Exception ex)
@@ -90,7 +102,9 @@ public static partial class ValheimMod
 		{
 			object ghost = FieldGet(__instance, "m_placementGhost");
 			StashStation(ComponentOf(ghost, "Piece"), ref __state);
-			StashStation(ComponentOf(ghost, "StationExtension"), ref __state);
+			// StationExtension.m_craftingStation must stay. UpdatePlacementGhost
+			// reads it to find the bench. Clearing it throws, and the ghost
+			// never leaves the player's feet.
 		}
 		catch (Exception ex)
 		{
@@ -199,6 +213,48 @@ public static partial class ValheimMod
 		{
 			__result = true;
 		}
+	}
+
+	// A postfix so other mods still run. False here only means "no walking" while one of our boxes is focused.
+	public static void BlockMovement(ref bool __result)
+	{
+		if (ValheimMenu.Typing())
+		{
+			__result = false;
+		}
+	}
+
+	private static bool PatchTakeInput(Harmony harmony, Type type)
+	{
+		if (type == null)
+		{
+			return false;
+		}
+		MethodInfo[] methods = type.GetMethods(BindingFlags.DeclaredOnly | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+		bool patched = false;
+		for (int i = 0; i < methods.Length; i++)
+		{
+			if (methods[i].Name != "TakeInput" || methods[i].ReturnType != typeof(bool) || methods[i].GetParameters().Length != 0)
+			{
+				continue;
+			}
+			HarmonyMethod after = HM("BlockMovement");
+			if (after == null)
+			{
+				return false;
+			}
+			try
+			{
+				harmony.Patch(methods[i], null, after, null, null, null);
+				Log("patch " + type.Name + ".TakeInput");
+				patched = true;
+			}
+			catch (Exception ex)
+			{
+				Log("patch TakeInput failed: " + ex.Message);
+			}
+		}
+		return patched;
 	}
 
 	private static void StashStation(object piece, ref object state)

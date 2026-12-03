@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <cstdio>
+#include <share.h>
 
 namespace valheim {
 namespace {
@@ -32,7 +33,8 @@ void log_open() {
 	}
 	wchar_t file[MAX_PATH] = {};
 	_snwprintf(file, MAX_PATH, L"%s\\valheim-mod.log", path);
-	g_file = _wfopen(file, L"a");
+	// Share the file so the managed logger can append while this handle stays open.
+	g_file = _wfsopen(file, L"a", _SH_DENYNO);
 }
 
 void log_line(const char* text) {

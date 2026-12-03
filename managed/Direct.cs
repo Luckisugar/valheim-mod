@@ -8,8 +8,6 @@ using UnityEngine;
 // Menu options write fields. They do not detour the methods those checks watch.
 public static partial class ValheimMod
 {
-	private static float baseStamina = -1f;
-
 	private static float seenStamina = -1f;
 
 	private static float seenHealth = -1f;
@@ -36,6 +34,7 @@ public static partial class ValheimMod
 	{
 		ApplyMotion();
 		ApplyPools();
+		ApplyExtraPools();
 		ApplyNoCost();
 		ApplySharedItems();
 		ApplySkills();
@@ -92,26 +91,30 @@ public static partial class ValheimMod
 		}
 	}
 
+	// Hud sizes the health, stamina, and eitr bars from the live max.
+	// Food writes those maxes every frame, so a 50ms write makes every bar grow and shrink.
+	public static void SteadyBars()
+	{
+		try
+		{
+			if (player == null)
+			{
+				return;
+			}
+			ApplyPools();
+			ApplyExtraPools();
+		}
+		catch (Exception ex)
+		{
+			Log("bars: " + ex.Message);
+		}
+	}
+
 	private static void ApplyPools()
 	{
-		if (baseStamina < 0f)
-		{
-			float num = GetFloat(player, "m_maxStamina");
-			if (num > 0f)
-			{
-				baseStamina = num;
-			}
-		}
-		if (baseStamina > 0f)
-		{
-			float extra = (master && extraStamina > 0f) ? extraStamina : 0f;
-			float nextMax = baseStamina + extra;
-			if (master && staminaSafe && nextMax > StaminaCap)
-			{
-				nextMax = StaminaCap;
-			}
-			SetFloat(player, "m_maxStamina", nextMax);
-		}
+		float staminaExtra = (master && extraStamina > 0f) ? extraStamina : 0f;
+		float staminaCap = (master && staminaSafe) ? StaminaCap : -1f;
+		BumpPool("GetMaxStamina", "SetMaxStamina", staminaExtra, staminaCap, "stamina", ref addedStamina, ref lastStaminaSet, ref holdStamina);
 		float staminaNow = GetFloat(player, "m_stamina");
 		if (master && seenStamina >= 0f && staminaNow < seenStamina && Math.Abs(staminaDrain - 1f) > 0.001f)
 		{

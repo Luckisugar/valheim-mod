@@ -24,34 +24,47 @@ public static partial class ValheimMenu
 
 	private static Color Muted = new Color(0.62f, 0.63f, 0.66f, 1f);
 
-	private static readonly string[] ThemeNames = new string[5] { "Ash", "Iron", "Mead", "Night", "Bone" };
+	private static readonly string[] ThemeNames = new string[8] { "Ash", "Iron", "Mead", "Night", "Bone", "Moss", "Ember", "Sea" };
 
-	private static readonly Color[] ThemeWindow = new Color[5]
+	private static readonly Color[] ThemeWindow = new Color[8]
 	{
 		new Color(0.09f, 0.1f, 0.12f, 0.96f),
 		new Color(0.12f, 0.13f, 0.14f, 0.96f),
 		new Color(0.07f, 0.08f, 0.1f, 0.96f),
 		new Color(0.05f, 0.07f, 0.12f, 0.96f),
-		new Color(0.17f, 0.14f, 0.11f, 0.96f)
+		new Color(0.17f, 0.14f, 0.11f, 0.96f),
+		new Color(0.07f, 0.11f, 0.08f, 0.96f),
+		new Color(0.14f, 0.08f, 0.07f, 0.96f),
+		new Color(0.06f, 0.1f, 0.14f, 0.96f)
 	};
 
-	private static readonly Color[] ThemeAccent = new Color[5]
+	private static readonly Color[] ThemeAccent = new Color[8]
 	{
 		new Color(0.72f, 0.78f, 0.84f, 1f),
 		new Color(0.62f, 0.7f, 0.76f, 1f),
 		new Color(0.86f, 0.76f, 0.55f, 1f),
 		new Color(0.45f, 0.64f, 0.95f, 1f),
-		new Color(0.93f, 0.84f, 0.68f, 1f)
+		new Color(0.93f, 0.84f, 0.68f, 1f),
+		new Color(0.55f, 0.78f, 0.48f, 1f),
+		new Color(0.93f, 0.55f, 0.32f, 1f),
+		new Color(0.45f, 0.78f, 0.82f, 1f)
 	};
 
-	private static readonly Color[] ThemeInk = new Color[5]
+	private static readonly Color[] ThemeInk = new Color[8]
 	{
 		new Color(0.93f, 0.94f, 0.95f, 1f),
 		new Color(0.9f, 0.91f, 0.9f, 1f),
 		new Color(0.93f, 0.91f, 0.86f, 1f),
 		new Color(0.9f, 0.93f, 0.97f, 1f),
-		new Color(0.96f, 0.93f, 0.86f, 1f)
+		new Color(0.96f, 0.93f, 0.86f, 1f),
+		new Color(0.9f, 0.95f, 0.88f, 1f),
+		new Color(0.97f, 0.92f, 0.88f, 1f),
+		new Color(0.9f, 0.95f, 0.96f, 1f)
 	};
+
+	public static bool outlineOn = true;
+
+	public static bool marksOn = true;
 
 	private static readonly List<Image> bgImages = new List<Image>();
 
@@ -70,6 +83,12 @@ public static partial class ValheimMenu
 	private static readonly List<Text> mutedTexts = new List<Text>();
 
 	private static readonly List<Text> accentTexts = new List<Text>();
+
+	private static readonly List<Outline> outlines = new List<Outline>();
+
+	private static Font markFont;
+
+	private static Text[] tabMarks;
 
 	private static int currentTab;
 
@@ -148,10 +167,11 @@ public static partial class ValheimMenu
 		"Open menu", "Enable mod", "God mode", "No eitr drain", "No fall damage", "Undetectable", "Clear debuffs", "Infinite jumps", "No boss-power cooldown", "No carry limit",
 		"Keep inventory and skills", "Auto-pickup", "Unbreakable items", "HUD stays on", "Map reveal", "Fly", "Zero inventory weight", "Free build", "Free crafting", "Ignore bench and forge",
 		"Less restrictive building", "Ignore tool tier", "Ignore interact restrictions", "Fast boat", "Instakill", "ESP enemies", "ESP players", "ESP animals", "ESP drops", "Eat something",
-		"Fill stomach", "Empty stomach", "Refresh player", "Max temporary stats", "Repair and refuel inventory", "Clear notifications", "Unlock all recipes", "Forget all recipes", "Spawn typed item", "Save base here",
+		"Fill stomach", "Empty stomach", "Refresh player", "Max temporary stats", "Repair and refuel inventory", "Clear notifications", "Unlock all recipes", "Forget all recipes", "Spawn typed item", "New base here",
 		"Teleport to last base", "Fuel nearby fires", "Repair nearby", "Open item list", "Show carried items",
 		"God mode (Safe)", "No carry limit (Safe)", "Fly (Safe)", "Instakill (Safe)", "Cap damage (Safe)", "Map reveal (Safe)", "Stamina cap (Safe)", "Health cap (Safe)", "Move speed (Safe)", "Teleport (Safe)",
-		"Open bases", "Open enchants"
+		"Open bases", "Open enchants", "Unload mod", "Drop null pieces",
+		"Open ghost chest", "Open delete chest", "Players on map", "Open path"
 	};
 
 	private static Text[] keyLabels;
@@ -169,6 +189,14 @@ public static partial class ValheimMenu
 	private static Text[] presetLabels;
 
 	private static GameObject markerCanvas;
+
+	public static void CloseIfOpen()
+	{
+		if (open)
+		{
+			Toggle();
+		}
+	}
 
 	public static void Toggle()
 	{
@@ -203,6 +231,40 @@ public static partial class ValheimMenu
 		catch (Exception ex)
 		{
 			ValheimMod.Log("menu: " + ex);
+		}
+	}
+
+	public static void DestroyUi()
+	{
+		try
+		{
+			if (cursorHeld)
+			{
+				Cursor.lockState = savedLock;
+				Cursor.visible = savedVisible;
+				cursorHeld = false;
+			}
+		}
+		catch (Exception)
+		{
+		}
+		DestroyGo(root);
+		root = null;
+		DestroyGo(markerCanvas);
+		markerCanvas = null;
+		GameObject events = GameObject.Find("valheim_mod_events");
+		if ((UnityEngine.Object)(object)events != (UnityEngine.Object)null)
+		{
+			UnityEngine.Object.DestroyImmediate((UnityEngine.Object)(object)events);
+		}
+		open = false;
+	}
+
+	private static void DestroyGo(GameObject go)
+	{
+		if ((UnityEngine.Object)(object)go != (UnityEngine.Object)null)
+		{
+			UnityEngine.Object.DestroyImmediate((UnityEngine.Object)(object)go);
 		}
 	}
 
@@ -261,7 +323,7 @@ public static partial class ValheimMenu
 		});
 		GameObject statusBar = TopBar("status", val5.transform, 46f, 26f);
 		Solid(statusBar, HeaderBg);
-		statusLabel = TextOf(statusBar.transform, statusText, 13, (FontStyle)0, Muted, (TextAnchor)3);
+		statusLabel = TextOf(statusBar.transform, statusText, 13, (FontStyle)1, Accent, (TextAnchor)3);
 		((Graphic)statusLabel).rectTransform.offsetMin = new Vector2(16f, 0f);
 		((Graphic)statusLabel).rectTransform.offsetMax = new Vector2(-12f, 0f);
 		GameObject rail = New("rail", val5.transform);
@@ -280,8 +342,8 @@ public static partial class ValheimMenu
 		((HorizontalOrVerticalLayoutGroup)railLayout).childControlHeight = true;
 		((HorizontalOrVerticalLayoutGroup)railLayout).childForceExpandWidth = true;
 		((HorizontalOrVerticalLayoutGroup)railLayout).childForceExpandHeight = false;
-		tabImages = (Image[])(object)new Image[7];
-		tabLabels = (Text[])(object)new Text[7];
+		tabImages = (Image[])(object)new Image[9];
+		tabLabels = (Text[])(object)new Text[9];
 		MakeTab(rail.transform, "You", 0);
 		MakeTab(rail.transform, "Move", 1);
 		MakeTab(rail.transform, "Craft", 2);
@@ -291,11 +353,17 @@ public static partial class ValheimMenu
 		{
 			MakeTab(rail.transform, "Enchant", 6);
 		}
+		if (ValheimMod.PovOn())
+		{
+			MakeTab(rail.transform, "Path", 7);
+		}
+		MakeTab(rail.transform, "Server", 8);
 		GameObject spacer = New("spacer", rail.transform);
 		LayoutElement spacerLayout = spacer.AddComponent<LayoutElement>();
 		spacerLayout.flexibleHeight = 1f;
 		spacerLayout.minHeight = 12f;
 		MakeTab(rail.transform, "Gear", 5);
+		PaintMarks();
 		GameObject val11 = Stretch("scroll", val5.transform, 132f, 8f, 72f, 64f);
 		ScrollRect val12 = val11.AddComponent<ScrollRect>();
 		val12.horizontal = false;
@@ -306,7 +374,7 @@ public static partial class ValheimMenu
 		val13.AddComponent<RectMask2D>();
 		((Graphic)val13.AddComponent<Image>()).color = new Color(0f, 0f, 0f, 0.01f);
 		val12.viewport = val13.GetComponent<RectTransform>();
-		pages = (GameObject[])(object)new GameObject[7];
+		pages = (GameObject[])(object)new GameObject[9];
 		for (int num = 0; num < pages.Length; num++)
 		{
 			pages[num] = Content(val13.transform);
@@ -394,14 +462,26 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.healthSafe = value;
 		}, 52);
+		SliderRow(pageMain.transform, "Extra health", ValheimMod.extraHealth, 0f, 400f, "0", delegate(float value)
+		{
+			ValheimMod.extraHealth = value;
+		});
 		SliderRow(pageMain.transform, "Extra stamina", ValheimMod.extraStamina, 0f, 400f, "0", delegate(float value)
 		{
 			ValheimMod.extraStamina = value;
+		});
+		SliderRow(pageMain.transform, "Extra eitr", ValheimMod.extraEitr, 0f, 400f, "0", delegate(float value)
+		{
+			ValheimMod.extraEitr = value;
 		});
 		ToggleRow(pageMain.transform, "Stamina cap (Safe)", ValheimMod.staminaSafe, "Keeps max stamina at 1000. Anything above that is flagged.", delegate(bool value)
 		{
 			ValheimMod.staminaSafe = value;
 		}, 51);
+		SliderRow(pageMain.transform, "Eitr regen", ValheimMod.eitrRegen, 0f, 10f, "0.00", delegate(float value)
+		{
+			ValheimMod.eitrRegen = value;
+		});
 		SliderRow(pageMain.transform, "Stamina regen", ValheimMod.staminaRegen, 0f, 10f, "0.00", delegate(float value)
 		{
 			ValheimMod.staminaRegen = value;
@@ -411,11 +491,11 @@ public static partial class ValheimMenu
 			ValheimMod.staminaDrain = value;
 		});
 		Header(pageMain.transform, "Actions");
-		Action(pageMain.transform, "Eat something", "Eats one random food through the normal consume path. Makes a free slot if you are already full.", (UnityAction)delegate
+		Action(pageMain.transform, "Eat something", "Eats one random finished food through the normal consume path. Dough, batter, and other cooking ingredients are skipped. Makes a free slot if you are already full.", (UnityAction)delegate
 		{
 			ValheimMod.EatRandom();
 		}, 29);
-		Action(pageMain.transform, "Fill stomach", "Clears your stomach, then eats the best health, stamina, and eitr foods through the normal consume path.", (UnityAction)delegate
+		Action(pageMain.transform, "Fill stomach", "Empties your stomach, then eats the best health, stamina, and eitr foods one at a time so each one lands. Skips dough, batter, and other cooking ingredients.", (UnityAction)delegate
 		{
 			ValheimMod.FillStomach();
 		}, 30);
@@ -435,7 +515,7 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.RepairInventory();
 		}, 34);
-		Action(pageMain.transform, "Fuel nearby fires", "Spawns the resin, wood, or coal with the item spawner, then uses the normal fuel action within 12 meters. Stops if your inventory is full. Ore is left alone.", (UnityAction)delegate
+		Action(pageMain.transform, "Fuel nearby fires", "Adds one wood, resin, or coal within 64 meters, then uses the normal fuel action. Anything the fire does not take is removed. Ore is left alone.", (UnityAction)delegate
 		{
 			ValheimMod.FuelNearby();
 		}, 41);
@@ -470,7 +550,7 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.jumpPower = value;
 		});
-		ToggleRow(pageFun.transform, "Fast boat", ValheimMod.fastBoat, "Pushes the boat you are steering much faster than the sail allows.", delegate(bool value)
+		ToggleRow(pageFun.transform, "Fast boat", ValheimMod.fastBoat, "While you hold forward or back on the boat you are steering, that direction runs much faster than the sail. Letting go leaves the boat alone.", delegate(bool value)
 		{
 			ValheimMod.fastBoat = value;
 		}, 23);
@@ -493,11 +573,15 @@ public static partial class ValheimMenu
 			SyncToggles();
 		}, 50);
 		Header(pages[2].transform, "Building and crafting");
+		ToggleRow(pages[2].transform, "Drop null pieces", ValheimMod.stripPieces, "Removes empty slots from piece tables. MyLittleUI crashes on spawn when one of those slots is null. Does not need Enable mod. Turn it on before you join.", delegate(bool value)
+		{
+			ValheimMod.stripPieces = value;
+		}, 58);
 		ToggleRow(pages[2].transform, "Free build", ValheimMod.freeBuild, "When you place a piece, the item spawner adds that piece's materials, then the game spends them. It does not teach recipes.", delegate(bool value)
 		{
 			ValheimMod.freeBuild = value;
 		}, 17);
-		ToggleRow(pages[2].transform, "Free crafting", ValheimMod.freeCraft, "When you craft, the item spawner adds the recipe's materials, then the game spends them. Benches and forges still apply. With EpicLoot, the enchanting table and the enchant window work without materials you do not have. Materials you already have are still used.", delegate(bool value)
+		ToggleRow(pages[2].transform, "Free crafting", ValheimMod.freeCraft, "When you craft, the item spawner adds the recipe's materials, then the game spends them. Benches and forges still apply. With EpicLoot, enchanting, runes, and upgrading the enchanting table do the same. Materials you already have are still used.", delegate(bool value)
 		{
 			ValheimMod.freeCraft = value;
 		}, 18);
@@ -582,6 +666,15 @@ public static partial class ValheimMenu
 		{
 			ToggleCarried();
 		}, 44);
+		Header(pages[3].transform, "Chests");
+		Action(pages[3].transform, "Open ghost chest", "Opens one 8 by 12 chest. Clicking it again does not make another. Saved on this PC for this character and world.", (UnityAction)delegate
+		{
+			ValheimMod.OpenGhost();
+		}, 59);
+		Action(pages[3].transform, "Open delete chest", "Opens an 8 by 2 chest anywhere. Items still in it when the window closes are destroyed.", (UnityAction)delegate
+		{
+			ValheimMod.OpenTrash();
+		}, 60);
 		Header(pages[4].transform, "Names and distance");
 		ToggleRow(pages[4].transform, "Enemies", ValheimMod.espEnemy, "Red names for monsters within 80 meters. Enable mod has to be on.", delegate(bool value)
 		{
@@ -591,6 +684,10 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.espPlayer = value;
 		}, 26);
+		ToggleRow(pages[4].transform, "Players on map", ValheimMod.mapPlayers, "Shows other players on your map and minimap, including people who hid themselves. Only your map changes.", delegate(bool value)
+		{
+			ValheimMod.mapPlayers = value;
+		}, 61);
 		ToggleRow(pages[4].transform, "Animals", ValheimMod.espAnimal, "Green names for animals within 80 meters.", delegate(bool value)
 		{
 			ValheimMod.espAnimal = value;
@@ -606,15 +703,6 @@ public static partial class ValheimMenu
 		serverLayout.preferredHeight = 22f;
 		baseServerLabel = TextOf(serverLine.transform, "Bases are kept per server.", 13, (FontStyle)0, Muted, (TextAnchor)3);
 		((Graphic)baseServerLabel).rectTransform.offsetMin = new Vector2(12f, 0f);
-		InputField baseField = Field(pages[4].transform, "Base name", ValheimMod.baseName);
-		((UnityEvent<string>)(object)baseField.onEndEdit).AddListener((UnityAction<string>)delegate(string value)
-		{
-			ValheimMod.baseName = value;
-		});
-		Action(pages[4].transform, "Save base here", "Stores where you are standing, under the name above.", (UnityAction)delegate
-		{
-			ValheimMod.SaveBase();
-		}, 39);
 		Action(pages[4].transform, "Teleport to last base", "Goes to the last base in this server's list.", (UnityAction)delegate
 		{
 			ValheimMod.TeleportLast();
@@ -631,13 +719,30 @@ public static partial class ValheimMenu
 		{
 			ValheimMod.glideSafe = value;
 		}, 54);
+		if (ValheimMod.PovOn())
+		{
+			BuildPathPage();
+		}
+		BuildServerPage();
 		ThemeRow(pages[5].transform);
+		ToggleRow(pages[5].transform, "Button outlines", outlineOn, "Draws a thin edge on buttons and tabs.", delegate(bool value)
+		{
+			SetOutline(value);
+		}, -1);
+		ToggleRow(pages[5].transform, "Tab marks", marksOn, "Puts a small symbol on each tab. Turn this off if a symbol shows as a box.", delegate(bool value)
+		{
+			SetMarks(value);
+		}, -1);
 		if (ValheimMod.EpicLootOn())
 		{
 			BuildEnchantPage();
 		}
 		Header(pages[5].transform, "Menu");
 		MenuKeyRow(pages[5].transform);
+		Action(pages[5].transform, "Unload mod", "Turns every feature off, removes the patches, and unloads this DLL. F10 until you bind another key. Inject again to bring it back. Saved settings stay in the config.", (UnityAction)delegate
+		{
+			ValheimMod.AskUnload();
+		}, 57);
 		Header(pageSettings.transform, "Tuning");
 		SliderRow(pageSettings.transform, "Menu scroll speed", ValheimMod.menuScroll, 10f, 1000f, "0", delegate(float value)
 		{
@@ -711,6 +816,10 @@ public static partial class ValheimMenu
 		scroll.scrollSensitivity = ValheimMod.menuScroll;
 		scroll.verticalNormalizedPosition = 1f;
 		currentTab = index;
+		if (index == 8)
+		{
+			FillServer();
+		}
 		Color val = (Color)((Accent.grayscale > 0.55f) ? new Color(0.1f, 0.08f, 0.06f, 1f) : Ink);
 		for (int j = 0; j < tabImages.Length; j++)
 		{
@@ -727,6 +836,7 @@ public static partial class ValheimMenu
 	{
 		GameObject val = New(text, parent);
 		Image val2 = Solid(val, Row);
+		Rim(val2);
 		LayoutElement layout = val.AddComponent<LayoutElement>();
 		layout.minHeight = 34f;
 		layout.preferredHeight = 34f;
@@ -735,8 +845,28 @@ public static partial class ValheimMenu
 		ColorBlock colors = ((Selectable)val3).colors;
 		colors.fadeDuration = 0.05f;
 		((Selectable)val3).colors = colors;
+		if (tabMarks == null)
+		{
+			tabMarks = (Text[])(object)new Text[9];
+		}
+		GameObject markGo = New("mark", val.transform);
+		RectTransform markRect = markGo.GetComponent<RectTransform>();
+		markRect.anchorMin = new Vector2(0f, 0f);
+		markRect.anchorMax = new Vector2(0f, 1f);
+		markRect.pivot = new Vector2(0f, 0.5f);
+		markRect.sizeDelta = new Vector2(22f, 0f);
+		markRect.anchoredPosition = new Vector2(4f, 0f);
+		Text mark = markGo.AddComponent<Text>();
+		mark.font = (UnityEngine.Object)(object)markFont != (UnityEngine.Object)null ? markFont : font;
+		mark.fontSize = 14;
+		mark.alignment = (TextAnchor)4;
+		((Graphic)mark).color = Accent;
+		((Graphic)mark).raycastTarget = false;
+		mark.text = "";
+		accentTexts.Add(mark);
+		tabMarks[index] = mark;
 		Text val4 = TextOf(val.transform, text, 14, (FontStyle)0, Ink, (TextAnchor)3);
-		((Graphic)val4).rectTransform.offsetMin = new Vector2(12f, 0f);
+		((Graphic)val4).rectTransform.offsetMin = new Vector2(28f, 0f);
 		((Graphic)val4).rectTransform.offsetMax = new Vector2(-8f, 0f);
 		tabImages[index] = val2;
 		tabLabels[index] = val4;
@@ -787,6 +917,16 @@ public static partial class ValheimMenu
 	private static void ThemeRow(Transform parent)
 	{
 		Header(parent, "Theme");
+		presetImages = (Image[])(object)new Image[ThemeNames.Length];
+		presetLabels = (Text[])(object)new Text[ThemeNames.Length];
+		int half = (ThemeNames.Length + 1) / 2;
+		ThemeButtons(parent, 0, half);
+		ThemeButtons(parent, half, ThemeNames.Length);
+		PaintPresets();
+	}
+
+	private static void ThemeButtons(Transform parent, int from, int to)
+	{
 		GameObject row = New("themes", parent);
 		LayoutElement rowLayout = row.AddComponent<LayoutElement>();
 		rowLayout.minHeight = 36f;
@@ -797,14 +937,13 @@ public static partial class ValheimMenu
 		((HorizontalOrVerticalLayoutGroup)layout).childControlHeight = true;
 		((HorizontalOrVerticalLayoutGroup)layout).childForceExpandWidth = true;
 		((HorizontalOrVerticalLayoutGroup)layout).childForceExpandHeight = true;
-		presetImages = (Image[])(object)new Image[ThemeNames.Length];
-		presetLabels = (Text[])(object)new Text[ThemeNames.Length];
-		for (int i = 0; i < ThemeNames.Length; i++)
+		for (int i = from; i < to; i++)
 		{
 			int captured = i;
 			string themeName = ThemeNames[i];
 			GameObject buttonObject = New(themeName, row.transform);
 			Image image = Solid(buttonObject, Row);
+			Rim(image);
 			Button button = buttonObject.AddComponent<Button>();
 			((Selectable)button).targetGraphic = (Graphic)(object)image;
 			Text label = TextOf(buttonObject.transform, themeName, 13, (FontStyle)1, Ink, (TextAnchor)4);
@@ -816,7 +955,6 @@ public static partial class ValheimMenu
 			});
 			Tip(buttonObject, themeName + " colors for this window.");
 		}
-		PaintPresets();
 	}
 
 	private static void ApplyPreset(int index)

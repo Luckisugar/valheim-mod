@@ -257,7 +257,12 @@ public static partial class ValheimMod
 		{
 			if (!(methodInfo.Name != method) && (!requireString || !(methodInfo.ReturnType != typeof(string))))
 			{
-				harmony.Patch(methodInfo, null, new HarmonyMethod(typeof(ValheimMod), postfix));
+				HarmonyMethod after = HM(postfix);
+				if (after == null)
+				{
+					continue;
+				}
+				harmony.Patch(methodInfo, null, after);
 				num++;
 			}
 		}
@@ -396,7 +401,12 @@ public static partial class ValheimMod
 		{
 			if (!(methodInfo.Name != method))
 			{
-				harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), prefix));
+				HarmonyMethod before = HM(prefix);
+				if (before == null)
+				{
+					continue;
+				}
+				harmony.Patch(methodInfo, before);
 				num++;
 			}
 		}
@@ -414,7 +424,11 @@ public static partial class ValheimMod
 		{
 			if (methodInfo.Name == method && methodInfo.ReturnType == typeof(bool))
 			{
-				harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), prefix));
+				HarmonyMethod before = HM(prefix);
+				if (before != null)
+				{
+					harmony.Patch(methodInfo, before);
+				}
 			}
 		}
 	}
@@ -438,7 +452,12 @@ public static partial class ValheimMod
 			{
 				continue;
 			}
-			harmony.Patch(methodInfo, null, new HarmonyMethod(typeof(ValheimMod), "ScaleItemWeight"));
+			HarmonyMethod scaleWeight = HM("ScaleItemWeight");
+			if (scaleWeight == null)
+			{
+				continue;
+			}
+			harmony.Patch(methodInfo, null, scaleWeight);
 			num++;
 		}
 		Log("patch item weight x" + num);
@@ -455,7 +474,11 @@ public static partial class ValheimMod
 		{
 			if (methodInfo.Name == method && methodInfo.ReturnType == ret && methodInfo.GetParameters().Length == 0)
 			{
-				harmony.Patch(methodInfo, null, new HarmonyMethod(typeof(ValheimMod), postfix));
+				HarmonyMethod after = HM(postfix);
+				if (after != null)
+				{
+					harmony.Patch(methodInfo, null, after);
+				}
 			}
 		}
 	}
@@ -475,7 +498,12 @@ public static partial class ValheimMod
 				ParameterInfo[] parameters = methodInfo.GetParameters();
 				if (parameters.Length == 2 && parameters[1].ParameterType == typeof(float))
 				{
-					harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), "SkillPrefix"));
+					HarmonyMethod skill = HM("SkillPrefix");
+					if (skill == null)
+					{
+						continue;
+					}
+					harmony.Patch(methodInfo, skill);
 					Log("patch RaiseSkill");
 				}
 			}
@@ -520,7 +548,12 @@ public static partial class ValheimMod
 					}
 					if (method != null && method.ReturnType == typeof(bool))
 					{
-						harmony.Patch(method, new HarmonyMethod(typeof(ValheimMod), "ForceTool"));
+						HarmonyMethod forceTool = HM("ForceTool");
+						if (forceTool == null)
+						{
+							continue;
+						}
+						harmony.Patch(method, forceTool);
 						Log("patch CheckToolTier on " + type.Name);
 					}
 				}
@@ -539,7 +572,12 @@ public static partial class ValheimMod
 		{
 			if (!(methodInfo.Name != "Damage") && methodInfo.GetParameters().Length == 1)
 			{
-				harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), "ScaleTaken"));
+				HarmonyMethod scaleTaken = HM("ScaleTaken");
+				if (scaleTaken == null)
+				{
+					continue;
+				}
+				harmony.Patch(methodInfo, scaleTaken);
 				Log("patch Damage received");
 			}
 		}
@@ -557,7 +595,12 @@ public static partial class ValheimMod
 		{
 			if (!(methodInfo.Name != "ModifyDamage") && methodInfo.GetParameters().Length == 2)
 			{
-				harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), "DamagePrefix"));
+				HarmonyMethod damage = HM("DamagePrefix");
+				if (damage == null)
+				{
+					continue;
+				}
+				harmony.Patch(methodInfo, damage);
 				Log("patch ModifyDamage");
 			}
 		}

@@ -21,6 +21,8 @@ public static partial class ValheimMod
 
 	private static int guardTick;
 
+	private static float pieceClock;
+
 	private static readonly HashSet<int> guardSeen = new HashSet<int>();
 
 	public static void ClampPiece(object __instance)
@@ -203,6 +205,65 @@ public static partial class ValheimMod
 		}
 	}
 
+	public static void StripNullPieces()
+	{
+		if (!stripPieces)
+		{
+			pieceClock = 0f;
+			return;
+		}
+		pieceClock += 0.05f;
+		if (pieceClock < 1f)
+		{
+			return;
+		}
+		pieceClock = 0f;
+		try
+		{
+			Type type = FindType("PieceTable");
+			if (type == null)
+			{
+				return;
+			}
+			UnityEngine.Object[] tables = Resources.FindObjectsOfTypeAll(type);
+			if (tables == null)
+			{
+				return;
+			}
+			int dropped = 0;
+			for (int t = 0; t < tables.Length; t++)
+			{
+				object table = tables[t];
+				if (table == null)
+				{
+					continue;
+				}
+				IList pieces = FieldGet(table, "m_pieces") as IList;
+				if (pieces == null)
+				{
+					continue;
+				}
+				for (int i = pieces.Count - 1; i >= 0; i--)
+				{
+					UnityEngine.Object piece = pieces[i] as UnityEngine.Object;
+					if (piece == null)
+					{
+						pieces.RemoveAt(i);
+						dropped++;
+					}
+				}
+			}
+			if (dropped > 0)
+			{
+				Log("dropped " + dropped + " null pieces");
+			}
+		}
+		catch (Exception ex)
+		{
+			Log("null pieces: " + ex.Message);
+		}
+	}
+
 	private static void PatchGuard(Harmony harmony)
 	{
 		GuardAwake(harmony, "Sign", "ClampPiece", "ClampPiece");
@@ -214,35 +275,54 @@ public static partial class ValheimMod
 		Log("guard on");
 	}
 
-	public static bool SkipUnknownPrefab(object __instance, object __0)
+	// A prefix that returns false skips every later patch and the original. Swallow the throw instead.
+	public static Exception GuardCreateObject(object __instance, object __0, Exception __exception)
 	{
-		if (__instance == null || __0 == null || __0.GetType().Name != "ZDO")
+		if (__exception == null || __instance == null || __0 == null || __0.GetType().Name != "ZDO")
 		{
-			return true;
+			return __exception;
 		}
-		object obj = Call(__0, "GetPrefab");
-		if (!(obj is int))
+		try
 		{
-			return true;
+			object obj = Call(__0, "GetPrefab");
+			if (!(obj is int))
+			{
+				return __exception;
+			}
+			int num = (int)obj;
+			if (num == 0 || KnownPrefab(__instance, num))
+			{
+				return __exception;
+			}
+			NoteUnknown(num);
+			return null;
 		}
-		int num = (int)obj;
-		if (num == 0 || KnownPrefab(__instance, num))
+		catch (Exception)
 		{
-			return true;
+			return __exception;
 		}
-		NoteUnknown(num);
-		return false;
 	}
 
-	public static bool SkipGetPrefab(object __instance, int __0, ref GameObject __result)
+	public static Exception GuardGetPrefab(object __instance, int __0, ref GameObject __result, Exception __exception)
 	{
-		if (__0 == 0 || KnownPrefab(__instance, __0))
+		if (__exception == null)
 		{
-			return true;
+			return null;
 		}
-		__result = null;
-		NoteUnknown(__0);
-		return false;
+		try
+		{
+			if (__0 == 0 || KnownPrefab(__instance, __0))
+			{
+				return __exception;
+			}
+			__result = null;
+			NoteUnknown(__0);
+			return null;
+		}
+		catch (Exception)
+		{
+			return __exception;
+		}
 	}
 
 	private static int notedHash;
@@ -290,13 +370,21 @@ public static partial class ValheimMod
 			ParameterInfo[] parameters = methodInfo.GetParameters();
 			if (methodInfo.Name == "GetPrefab" && parameters.Length == 1 && parameters[0].ParameterType == typeof(int) && methodInfo.ReturnType == typeof(GameObject))
 			{
-				harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), "SkipGetPrefab"));
-				Log("guard patch GetPrefab");
+				HarmonyMethod getPrefab = HM("GuardGetPrefab");
+				if (getPrefab != null)
+				{
+					harmony.Patch(methodInfo, null, null, null, getPrefab, null);
+					Log("guard patch GetPrefab");
+				}
 			}
 			if (parameters.Length > 0 && parameters[0].ParameterType.Name == "ZDO" && methodInfo.Name == "CreateObject")
 			{
-				harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), "SkipUnknownPrefab"));
-				Log("guard patch CreateObject");
+				HarmonyMethod createObject = HM("GuardCreateObject");
+				if (createObject != null)
+				{
+					harmony.Patch(methodInfo, null, null, null, createObject, null);
+					Log("guard patch CreateObject");
+				}
 			}
 		}
 	}
@@ -315,8 +403,12 @@ public static partial class ValheimMod
 		{
 			if (methodInfo.Name == "Awake" && methodInfo.GetParameters().Length == 0)
 			{
-				HarmonyMethod harmonyMethod = ((prefix == null) ? null : new HarmonyMethod(typeof(ValheimMod), prefix));
-				HarmonyMethod harmonyMethod2 = ((postfix == null) ? null : new HarmonyMethod(typeof(ValheimMod), postfix));
+				HarmonyMethod harmonyMethod = ((prefix == null) ? null : HM(prefix));
+				HarmonyMethod harmonyMethod2 = ((postfix == null) ? null : HM(postfix));
+				if ((prefix != null && harmonyMethod == null) || (postfix != null && harmonyMethod2 == null))
+				{
+					continue;
+				}
 				harmony.Patch(methodInfo, harmonyMethod, harmonyMethod2);
 				num++;
 			}
@@ -336,7 +428,13 @@ public static partial class ValheimMod
 			ParameterInfo[] parameters = methodInfo.GetParameters();
 			if (parameters.Length == 1 && parameters[0].ParameterType == typeof(string) && (methodInfo.Name == "SetText" || methodInfo.Name == "UpdateText"))
 			{
-				harmony.Patch(methodInfo, new HarmonyMethod(typeof(ValheimMod), "ClampSignText"), new HarmonyMethod(typeof(ValheimMod), "ClampPiece"));
+				HarmonyMethod clampText = HM("ClampSignText");
+				HarmonyMethod clampPiece = HM("ClampPiece");
+				if (clampText == null || clampPiece == null)
+				{
+					continue;
+				}
+				harmony.Patch(methodInfo, clampText, clampPiece);
 				Log("guard patch " + methodInfo.Name);
 			}
 		}

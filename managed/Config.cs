@@ -185,6 +185,18 @@ public static partial class ValheimMod
 			case "extrastamina":
 				extraStamina = Float(text4, extraStamina);
 				continue;
+			case "extrahealth":
+				extraHealth = Float(text4, extraHealth);
+				continue;
+			case "extraeitr":
+				extraEitr = Float(text4, extraEitr);
+				continue;
+			case "eitrregen":
+				eitrRegen = Float(text4, eitrRegen);
+				continue;
+			case "mapplayers":
+				mapPlayers = Flag(text4);
+				continue;
 			case "staminasafe":
 				staminaSafe = Flag(text4);
 				continue;
@@ -217,6 +229,9 @@ public static partial class ValheimMod
 				continue;
 			case "espdrop":
 				espDrop = Flag(text4);
+				continue;
+			case "nullpieces":
+				stripPieces = Flag(text4);
 				continue;
 			}
 			if (text3.StartsWith("key") && text3.Length > 3)
@@ -269,9 +284,26 @@ public static partial class ValheimMod
 			case "theme":
 				ValheimMenu.ReadTheme(text4);
 				break;
+			case "outline":
+				ValheimMenu.outlineOn = Flag(text4);
+				break;
+			case "marks":
+				ValheimMenu.marksOn = Flag(text4);
+				break;
+			case "povstats":
+				ValheimMod.ReadPovStats(text4);
+				break;
 			}
 		}
 		PreferSafe();
+		for (int i = 0; i < HotkeyCount; i++)
+		{
+			if (i != 57 && keys[57] != 0 && keys[i] == keys[57])
+			{
+				keys[57] = 0;
+				break;
+			}
+		}
 		saveReady = true;
 		savedDump = DumpSettings();
 	}
@@ -399,6 +431,10 @@ public static partial class ValheimMod
 		stringBuilder.Append("staminaregen=").Append(staminaRegen.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
 		stringBuilder.Append("staminadrain=").Append(staminaDrain.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
 		stringBuilder.Append("extrastamina=").Append(extraStamina.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+		stringBuilder.Append("extrahealth=").Append(extraHealth.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+		stringBuilder.Append("extraeitr=").Append(extraEitr.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+		stringBuilder.Append("eitrregen=").Append(eitrRegen.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
+		stringBuilder.Append("mapplayers=").Append(mapPlayers ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("staminasafe=").Append(staminaSafe ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("healthsafe=").Append(healthSafe ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("healthregen=").Append(healthRegen.ToString(CultureInfo.InvariantCulture)).Append("\r\n");
@@ -408,6 +444,7 @@ public static partial class ValheimMod
 		stringBuilder.Append("espplayer=").Append(espPlayer ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("espanimal=").Append(espAnimal ? "1" : "0").Append("\r\n");
 		stringBuilder.Append("espdrop=").Append(espDrop ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("nullpieces=").Append(stripPieces ? "1" : "0").Append("\r\n");
 		for (int i = 0; i < HotkeyCount; i++)
 		{
 			if (keys[i] > 0)
@@ -436,6 +473,9 @@ public static partial class ValheimMod
 			stringBuilder.Append("recent=").Append(recentSpawns[k]).Append("\r\n");
 		}
 		stringBuilder.Append("theme=").Append(ValheimMenu.ThemeText()).Append("\r\n");
+		stringBuilder.Append("outline=").Append(ValheimMenu.outlineOn ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("marks=").Append(ValheimMenu.marksOn ? "1" : "0").Append("\r\n");
+		stringBuilder.Append("povstats=").Append(ValheimMod.WritePovStats()).Append("\r\n");
 		return stringBuilder.ToString();
 	}
 
